@@ -93,7 +93,7 @@ class NotificationTemplateTest extends TestCase
             }
             $this->assertStringContainsString('Hallo Alex,', $part);
             $this->assertStringContainsString('Viele Grüße', $part);
-            $this->assertStringNotContainsString('dein Regulierungs-CHECK Team', $part);
+            $this->assertStringContainsString('dein Regulierungs-CHECK Team', $part);
             $this->assertSame(1, substr_count($part, 'Regulierungs-Check RCQ GmbH'));
         }
         $this->assertSame(2, substr_count($html, 'href="'.e($message->actionUrl).'"'));
