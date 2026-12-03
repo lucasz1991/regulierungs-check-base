@@ -1,92 +1,63 @@
 @props([
     'detailInsuranceRating',
-    'insurance',
     'autoSummaryItems' => [],
 ])
 
-<div class="space-y-4">
-    <div class="prose max-w-full">
-        <h2 class="text-lg font-semibold mb-2 flex items-center gap-2">
-            <i class="fal fa-comment-alt text-[var(--accent)]"></i>
-            <span>Zusammenfassung</span>
+<div class="space-y-5">
+    <div>
+        <h2 class="insurance-analysis-title">
+            <i class="fal fa-comment-alt text-[var(--accent)]" aria-hidden="true"></i>
+            Zusammenfassung
         </h2>
-
-        <x-ui.read-more-typewriter
-            :text="$detailInsuranceRating->ai_comment ?: 'Kein Kommentar vorhanden.'"
-            limitPx="200"
-            speed="1"
-        />
+        <div class="mt-3 text-sm leading-relaxed">
+            <x-ui.read-more-typewriter
+                :text="$detailInsuranceRating->ai_comment ?: 'Kein Kommentar vorhanden.'"
+                limitPx="200"
+                speed="1"
+            />
+        </div>
     </div>
 
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 lg:items-stretch">
-        <div class="bg-[var(--surface)] border border-[var(--line)] shadow rounded-2xl p-4 h-full flex flex-col">
-            <h3 class="text-sm font-semibold text-[var(--ink)] mb-2.5">Kompakte Auswertung</h3>
+    <div class="grid gap-5 border-t border-[var(--line)] pt-5 md:grid-cols-2 lg:gap-8">
+        <div>
+            <h3 class="insurance-analysis-title">Kompakte Auswertung</h3>
 
-            <ul class="space-y-2 flex-1">
+            <ul class="mt-3 space-y-2.5">
                 @foreach ($autoSummaryItems as $item)
-                    <li class="flex items-start gap-2.5  px-2 py-1.5">
-                        <span class="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-teal-600 text-white">
-                            <i class="fal {{ $item['icon'] ?? 'fa-check' }} text-[10px]"></i>
+                    <li class="flex items-start gap-2.5 py-1 text-sm leading-relaxed">
+                        <span class="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--surface-soft)] text-[var(--accent)]">
+                            <i class="fal {{ $item['icon'] ?? 'fa-check' }} text-[10px]" aria-hidden="true"></i>
                         </span>
-                        <span class="text-[13px] text-[var(--ink)] leading-snug">
-                            {{ $item['text'] ?? '' }}
-                        </span>
+                        <span>{{ $item['text'] ?? '' }}</span>
                     </li>
                 @endforeach
             </ul>
         </div>
 
-        <div class="bg-[var(--surface)] border border-[var(--line)] shadow rounded-2xl p-4 h-full flex flex-col">
-            <div class="flex items-center justify-between mb-3">
-                <h3 class="text-sm font-semibold text-[var(--ink)] flex items-center gap-2">
-                    <i class="fal fa-chart-bar text-[var(--accent)]"></i>
-                    <span>Scorings</span>
+        <div class="border-l border-[var(--line)] pl-5 lg:pl-8">
+            <div class="mb-2 flex items-center justify-between gap-2">
+                <h3 class="insurance-analysis-title">
+                    <i class="fal fa-chart-bar text-[var(--accent)]" aria-hidden="true"></i>
+                    Scorings
                 </h3>
-                <span class="text-xs text-[var(--muted)] rounded-full bg-[var(--surface-soft)] px-2 py-0.5">
-                    Ø / 5
-                </span>
+                <span class="rounded-full bg-[var(--surface-soft)] px-2 py-0.5 text-xs text-[var(--muted)]">Ã˜ / 5</span>
             </div>
 
-            <div class="flex-1 flex flex-col justify-between gap-2.5">
-                <div class="rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] px-2 py-1.5" label="Regulations Dauer">
-                    <div class="flex items-center flex-wrap justify-between gap-3">
-                        <span class="text-sm text-[var(--ink)] inline-flex items-center gap-2">
-                            <i class="fal fa-clock text-[var(--muted)]"></i>
-                            <span>Dauer&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>
+            <div class="divide-y divide-[var(--line)]">
+                @foreach ([
+                    'Dauer' => ['fa-clock', $detailInsuranceRating->speed],
+                    'Kundenservice' => ['fa-headset', $detailInsuranceRating->communication],
+                    'Fairness' => ['fa-balance-scale', $detailInsuranceRating->fairness],
+                    'Transparenz' => ['fa-eye', $detailInsuranceRating->transparency],
+                ] as $label => [$icon, $score])
+                    <div class="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                        <span class="flex items-center gap-2 text-sm">
+                            <i class="fal {{ $icon }} text-[var(--accent)]" aria-hidden="true"></i>
+                            {{ $label }}
                         </span>
-                        <x-insurance.insurance-rating-stars :score="$detailInsuranceRating->speed" :size="'md'" />
+                        <x-insurance.insurance-rating-stars :score="$score" size="md" />
                     </div>
-                </div>
-
-                <div class="rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] px-2 py-1.5" label="Kundenservice">
-                    <div class="flex items-center flex-wrap justify-between gap-3">
-                        <span class="text-sm text-[var(--ink)] inline-flex items-center gap-2">
-                            <i class="fal fa-headset text-[var(--muted)]"></i>
-                            <span>Kundenservice</span>
-                        </span>
-                        <x-insurance.insurance-rating-stars :score="$detailInsuranceRating->communication" :size="'md'" />
-                    </div>
-                </div>
-
-                <div class="rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] px-2 py-1.5" label="Fairness">
-                    <div class="flex items-center flex-wrap justify-between gap-3">
-                        <span class="text-sm text-[var(--ink)] inline-flex items-center gap-2">
-                            <i class="fal fa-balance-scale text-[var(--muted)]"></i>
-                            <span>Fairness&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>
-                        </span>
-                        <x-insurance.insurance-rating-stars :score="$detailInsuranceRating->fairness" :size="'md'" />
-                    </div>
-                </div>
-
-                <div class="rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] px-2 py-1.5" label="Transparency">
-                    <div class="flex items-center flex-wrap justify-between gap-3">
-                        <span class="text-sm text-[var(--ink)] inline-flex items-center gap-2">
-                            <i class="fal fa-eye text-[var(--muted)]"></i>
-                            <span>Transparenz&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>
-                        </span>
-                        <x-insurance.insurance-rating-stars :score="$detailInsuranceRating->transparency" :size="'md'" />
-                    </div>
-                </div>
+                @endforeach
             </div>
         </div>
     </div>

@@ -1,13 +1,17 @@
 <div class="app-page app-shell app-ranking-page">
-    <div class="mb-6">
-    <div class="pb-6">
-        <div>
-            <h2 class="app-heading mb-3">Ranking & Auszeichnungen filtern</h2>
-            <p class="mb-4 max-w-lg text-[var(--muted)] text-base">
-                Hier können Sie das Ranking und die Auszeichnungen der Versicherungen nach verschiedenen Versicherungsarten filtern. Wählen Sie einfach die gewünschte Versicherungsart aus, um die Ergebnisse entsprechend anzupassen.
-            </p>
-        </div>
-    </div>
+    <div class="mb-6 grid max-w-3xl grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 sm:gap-x-8">
+        <h2 class="app-heading">Ranking & Auszeichnungen filtern</h2>
+        <img
+            src="{{ asset('site-images/regulierungsdauer.webp') }}"
+            alt=""
+            width="128"
+            height="128"
+            decoding="async"
+            class="col-start-2 row-start-1 h-auto w-16 object-contain sm:row-span-2 sm:w-28 lg:w-32"
+        >
+        <p class="col-span-2 col-start-1 row-start-2 max-w-lg text-base text-[var(--muted)] sm:col-span-1">
+            Hier können Sie das Ranking und die Auszeichnungen der Versicherungen nach verschiedenen Versicherungsarten filtern. Wählen Sie einfach die gewünschte Versicherungsart aus, um die Ergebnisse entsprechend anzupassen.
+        </p>
     </div>
     <div class="pt-2">
         <x-filter.filter-container>

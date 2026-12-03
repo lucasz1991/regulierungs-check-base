@@ -35,41 +35,33 @@ class Reviews extends Component
 
     public function getIsFilteredProperty()
     {
-        return !empty($this->selectedInsuranceSubTypefilter) || !empty($this->selectedInsurancesfilter) || !empty($this->search) || isset($this->minAvgScore);
+        return !empty($this->selectedInsuranceSubTypefilter)
+            || !empty($this->selectedInsurancesfilter)
+            || !empty($this->search)
+            || is_numeric($this->minAvgScore);
     }
 
-    public function updatingSearch()
+    public function updating($property)
     {
-        $this->resetPage(); 
-    }
+        [$field] = explode('.', $property, 2);
 
-    public function updatingSort()
-    {
-        $this->resetPage();
-    }
-    
-    public function updatingMinAvgScore()
-    {
-        $this->resetPage();
-    }
-
-    public function updatingSelectedInsuranceSubTypefilter()
-    {
-        $this->resetPage();
-    }
-
-    public function updatingSelectedInsurancesfilter()
-    {
-        $this->resetPage();
+        if (in_array($field, ['search', 'sort', 'minAvgScore', 'selectedInsuranceSubTypefilter', 'selectedInsurancesfilter'], true)) {
+            $this->reset('pages');
+            $this->resetPage();
+        }
     }
 
     public function resetFilters()
     {
         $this->reset([
             'selectedInsuranceSubTypefilter',
+            'selectedInsurancesfilter',
             'search',
             'minAvgScore',
+            'pages',
         ]);
+
+        $this->resetPage();
     }
 
     public function render()

@@ -15,7 +15,7 @@
         <div class="hero-visual">
             <div class="hero-art-stage">
                 <div aria-hidden="true" class="hero-orbit"></div>
-                <img alt="" class="hero-art" fetchpriority="high" height="757" src="{{ asset('site-images/start_illu6.png') }}" width="665"/>
+                <img alt="" class="hero-art" fetchpriority="high" height="800" src="{{ asset('site-images/schadenfall-melden.webp') }}" width="800"/>
             </div>
             @if($ratedInsurerCount > 0)
                 <p class="hero-count">

@@ -61,530 +61,245 @@
     x-on:filter-panel-state.window="handleFilterPanelState($event.detail)"
     x-on:active-evaluation-filter-alert.window="handleActiveEvaluationFilterAlert($event.detail)"
 >
-    <div class="app-shell pb-8">
-        <div class="">
-            <div class="md:flex items-start gap-4">
-                <div class="shrink-0 max-md:mb-6">
-                    @if ($insurance->logo)
-                        <div class="flex items-center space-x-2 relative">
-                            <div class="bg-white p-2 rounded-2xl">
-                                <img src="{{ asset('storage/' . $insurance->logo) }}"
-                                     alt="Logo Versicherungs Anbieter"
-                                     class="h-10 md:h-12 object-contain" loading="lazy">
-                            </div>
-                            <x-insurance.insurance-logo-disclaim />
-                        </div>
-                    @else
-                        <div class="w-min rounded-lg flex items-center justify-center text-sm border px-2 py-1 font-semibold shadow-sm"
-                             style="background-color: {{ $insurance->style['bg_color'] ?? '#eee' }}; color: {{ $insurance->style['font_color'] ?? '#333' }}; border-color: {{ $insurance->style['border_color'] ?? '#ccc' }};">
-                            {{ strtoupper(substr($insurance->initials, 0, 8)) }}
-                        </div>
-                    @endif
+    <div class="app-shell">
+        <header class="insurance-profile" aria-labelledby="insurance-profile-title">
+            <div class="insurance-profile-brand">
+                @if ($insurance->logo)
+                    <div class="insurance-profile-logo">
+                        <img src="{{ asset('storage/' . $insurance->logo) }}"
+                             alt="" decoding="async">
+                    </div>
+                    <x-insurance.insurance-logo-disclaim
+                        button-class="insurance-profile-logo-info"
+                        panel-class="app-panel z-50 w-64 !p-3 text-sm text-[var(--ink)]"
+                    />
+                @else
+                    <span class="insurance-profile-initials" aria-hidden="true"
+                          style="background-color: {{ $insurance->style['bg_color'] ?? '#eee' }}; color: {{ $insurance->style['font_color'] ?? '#333' }}; border-color: {{ $insurance->style['border_color'] ?? '#ccc' }};">
+                        {{ strtoupper(substr($insurance->initials, 0, 8)) }}
+                    </span>
+                @endif
+            </div>
+            <div class="insurance-profile-copy">
+                <h2 id="insurance-profile-title" class="app-heading">{{ $insurance->name }}</h2>
+                @if (filled($insurance->description))
+                    <p>{{ $insurance->description }}</p>
+                @endif
+            </div>
+            @if ($publishedRatingsCount > 0)
+                <a class="app-button-secondary insurance-profile-link" href="#versicherer-bewertungen">
+                    Bewertungen lesen
+                    <i class="fal fa-arrow-down" aria-hidden="true"></i>
+                </a>
+            @endif
+        </header>
+
+        <section class="insurance-overview" aria-labelledby="insurance-overview-title">
+            <div class="insurance-overview-heading">
+                <h2 id="insurance-overview-title">Regulierung im Überblick</h2>
+                <p>
+                    {{ !empty($selectedInsuranceTypefilter) || !empty($selectedInsuranceSubTypefilter)
+                        ? 'Für die ausgewählten Versicherungssparten'
+                        : 'Über alle Versicherungssparten' }}
+                </p>
+            </div>
+            <div class="insurance-metrics">
+                <div class="insurance-metric">
+                    <dl class="insurance-metric-copy">
+                        <dt>Ø Regulierungsdauer</dt>
+                        <dd>{{ $days > 0 ? $days : '–' }} @if ($days > 0)<span>Tage</span>@endif</dd>
+                    </dl>
+                    <span class="insurance-metric-icon" aria-hidden="true"><i class="fal fa-clock"></i></span>
                 </div>
-                <div class="min-w-0">
-                    <h2 class="app-heading text-[var(--ink)]">{{ $insurance->name }}</h2>
-                    <p class="mt-2 max-w-3xl text-sm leading-relaxed text-[var(--muted)] md:text-base">
-                        {{ $insurance->description }}
-                    </p>
+                <div class="insurance-metric">
+                    <dl class="insurance-metric-copy">
+                        <dt>Gesamtbewertung</dt>
+                        <dd>{{ $score5 !== null ? number_format($score5, 1, ',', '.') : '–' }} @if ($score5 !== null)<span>/ 5</span>@endif</dd>
+                    </dl>
+                    <span class="insurance-metric-icon is-score" aria-hidden="true"><i class="fal fa-star"></i></span>
+                </div>
+                <div class="insurance-metric">
+                    <dl class="insurance-metric-copy">
+                        <dt>Bewertungen</dt>
+                        <dd>{{ $count }}</dd>
+                    </dl>
+                    <span class="insurance-metric-icon" aria-hidden="true"><i class="fal fa-comments"></i></span>
                 </div>
             </div>
-            <div class="hidden md:block">
-                <div class="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-    
-                    {{-- KPI 1: Ø Bearbeitungsdauer --}}
-                    <div class="app-panel rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5">
-                        <div class="flex items-start justify-between gap-4">
-                            <div>
-                                <p class="text-sm text-[var(--ink)] flex items-center gap-2">
-                                    <i class="fal fa-clock  text-primary fa-2x"></i>
-                                    <span>Ø Regulierungsdauer </span>
-                                </p>
-                            </div>
-    
-                            {{-- Kreis --}}
-                            <div class="relative w-20 h-20 shrink-0">
-                                <div class="absolute inset-0 rounded-full bg-[var(--surface-soft)]"></div>
-                                <div
-                                    class="absolute inset-0 rounded-full"
-                                    style="background: conic-gradient(var(--accent) {{ $daysPct }}%, var(--tray) 0);"
-                                ></div>
-                                <div class="absolute inset-[6px] rounded-full bg-[var(--surface)] flex flex-col items-center justify-center text-center">
-                                    <div class="text-lg font-semibold text-[var(--ink)] leading-none">{{ $days }}</div>
-                                    <div class="text-[10px] text-[var(--muted)] leading-none mt-1">Tage</div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-    
-                    {{-- KPI 2: Gesamtbewertung --}}
-                    <div class="app-panel rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5">
-                        <div class="flex items-start justify-between gap-4">
-                            <div>
-                                <p class="text-sm text-[var(--ink)] flex items-center gap-2">
-                                    <i class="fal fa-star text-primary fa-2x"></i>
-                                    <span>Gesamtbewertung</span>
-                                </p>
-                            </div>
-    
-                            {{-- Kreis --}}
-                            <div class="relative w-20 h-20 shrink-0">
-                                <div class="absolute inset-0 rounded-full bg-[var(--surface-soft)]"></div>
-                                <div
-                                    class="absolute inset-0 rounded-full"
-                                    style="background: conic-gradient(var(--gold) {{ $scorePct }}%, var(--tray) 0);"
-                                ></div>
-                                <div class="absolute inset-[6px] rounded-full bg-[var(--surface)] flex  items-center justify-center text-center">
-                                    <div class="text-lg font-semibold text-[var(--ink)] leading-none">
-                                        {{ $score5 !== null ? number_format($score5, 1, ',', '.') : '–' }}
-                                    </div>
-                                    <div class="text-[10px] text-[var(--muted)] leading-none mt-1">/ 5</div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-    
-                    {{-- KPI 3: Bewertungen --}}
-                    <div class="app-panel rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5">
-                        <div class="flex items-start justify-between gap-4">
-                            <div class="space-y-2">
-                                <p class="text-sm text-[var(--ink)] flex items-center gap-2">
-                                    <i class="fal fa-comments  text-primary fa-2x"></i>
-                                    <span>Bewertungen</span>
-                                </p>
+            @if ($count > 0)
+                <div class="insurance-outcomes">
+                    <span class="insurance-outcomes-chart" style="--insurance-outcomes-gradient: {{ $countDonutGradient }};" aria-hidden="true"></span>
+                    <ul>
+                        @foreach ($regulationTypeLegend as $entry)
+                            <li>
+                                <span class="insurance-outcomes-dot" style="background-color: {{ $entry['color'] }};" aria-hidden="true"></span>
+                                <strong>{{ $entry['count'] }}</strong> {{ $entry['label'] }}
+                            </li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
+        </section>
 
-                                <div class="space-y-1 text-xs text-[var(--muted)]">
-                                    @foreach ($regulationTypeLegend as $entry)
-                                        <div class="flex items-center gap-2">
-                                            <span class="inline-block h-2.5 w-2.5 rounded-full" style="background-color: {{ $entry['color'] }};"></span>
-                                            <span><span class="font-semibold text-[var(--ink)]">{{ $entry['count'] }}</span> {{ $entry['label'] }}</span>
+        <div class="hidden md:block">
+            @if ($hasDetailInsuranceRatings)
+                <div class="insurance-analysis">
+                    <x-insurance.insurance-detail-insurance-ratings
+                        :detailInsuranceRating="$detailInsuranceRating"
+                        :insurance="$insurance"
+                        :autoSummaryItems="$autoSummaryItems"
+                    />
+                </div>
+            @else
+                <div class="insurance-analysis-empty">
+                    <i class="fal fa-info-circle" aria-hidden="true"></i>
+                    <div>
+                        <h3>Noch keine detaillierte Auswertung</h3>
+                        <p>Für diese Versicherung liegen aktuell noch keine ausreichend bewerteten Fälle vor. Sobald erste Bewertungen eingegangen sind, wird hier eine Auswertung angezeigt.</p>
+                    </div>
+                </div>
+            @endif
+        </div>
+
+        <div
+            class="insurance-mobile-analysis md:hidden"
+            wire:key="insurance-mobile-swiper-{{ $insurance->id }}"
+            x-data="{
+                swiper: null,
+                active: 0,
+                subTypeId: $wire.entangle('subTypeFilterSubTypeId').live,
+
+                init() {
+                    this.$nextTick(() => this.initSwiper());
+                    this.$watch('subTypeId', () => this.$nextTick(() => {
+                        requestAnimationFrame(() => this.swiper?.update());
+                    }));
+                },
+
+                initSwiper() {
+                    if (typeof Swiper === 'undefined') return;
+
+                    this.swiper = new Swiper(this.$refs.mobileSwiper, {
+                        slidesPerView: 1,
+                        spaceBetween: 12,
+                        observer: true,
+                        observeParents: true,
+                        on: {
+                            slideChange: (slider) => this.active = slider.activeIndex,
+                        },
+                    });
+                },
+
+                selectSlide(index) {
+                    this.swiper?.slideTo(index);
+                },
+
+                destroy() {
+                    this.swiper?.destroy(true, true);
+                },
+            }"
+        >
+            <div class="insurance-analysis-navigation" role="group" aria-label="Versicherungsauswertung">
+                @foreach (['Auswertung', 'Scorings', 'KI-Kommentar'] as $index => $label)
+                    <button type="button" class="insurance-analysis-tab"
+                            aria-controls="insurance-analysis-panel-{{ $index }}"
+                            x-bind:aria-pressed="active === {{ $index }} ? 'true' : 'false'"
+                            x-on:click="selectSlide({{ $index }})">{{ $label }}</button>
+                @endforeach
+            </div>
+            <div class="swiper" x-ref="mobileSwiper">
+                <div class="swiper-wrapper">
+                    <div class="swiper-slide" id="insurance-analysis-panel-0" x-bind:inert="active !== 0 ? '' : null">
+                        <div class="insurance-analysis">
+                            <h3 class="insurance-analysis-title">
+                                <i class="fal fa-list-check text-[var(--accent)]" aria-hidden="true"></i>
+                                Kompakte Auswertung
+                            </h3>
+                            <ul class="mt-3 space-y-2.5">
+                                @foreach ($autoSummaryItems as $item)
+                                    <li class="flex items-start gap-2.5 py-1 text-sm leading-relaxed">
+                                        <span class="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--surface-soft)] text-[var(--accent)]">
+                                            <i class="fal {{ $item['icon'] ?? 'fa-check' }} text-[10px]" aria-hidden="true"></i>
+                                        </span>
+                                        <span>{{ $item['text'] ?? '' }}</span>
+                                    </li>
+                                @endforeach
+                            </ul>
+                        </div>
+                    </div>
+                    <div class="swiper-slide" id="insurance-analysis-panel-1" x-bind:inert="active !== 1 ? '' : null">
+                        @if ($hasDetailInsuranceRatings)
+                            <div class="insurance-analysis">
+                                <div class="mb-2 flex items-center justify-between gap-2">
+                                    <h3 class="insurance-analysis-title">
+                                        <i class="fal fa-chart-bar text-[var(--accent)]" aria-hidden="true"></i>
+                                        Scorings
+                                    </h3>
+                                    <span class="rounded-full bg-[var(--surface-soft)] px-2 py-0.5 text-xs text-[var(--muted)]">Ø / 5</span>
+                                </div>
+                                <div class="divide-y divide-[var(--line)]">
+                                    @foreach ([
+                                        'Dauer' => ['fa-clock', $detailInsuranceRating->speed],
+                                        'Kundenservice' => ['fa-headset', $detailInsuranceRating->communication],
+                                        'Fairness' => ['fa-balance-scale', $detailInsuranceRating->fairness],
+                                        'Transparenz' => ['fa-eye', $detailInsuranceRating->transparency],
+                                    ] as $label => [$icon, $score])
+                                        <div class="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                                            <span class="flex items-center gap-2 text-sm">
+                                                <i class="fal {{ $icon }} text-[var(--accent)]" aria-hidden="true"></i>
+                                                {{ $label }}
+                                            </span>
+                                            <x-insurance.insurance-rating-stars :score="$score" size="md" />
                                         </div>
                                     @endforeach
                                 </div>
                             </div>
-    
-                            {{-- Kreis --}}
-                            <div class="relative w-20 h-20 shrink-0">
-                                <div class="absolute inset-0 rounded-full bg-[var(--surface-soft)]"></div>
-                                <div
-                                    class="absolute inset-0 rounded-full"
-                                    style="background: {{ $countDonutGradient }};"
-                                ></div>
-                                <div class="absolute inset-[6px] rounded-full bg-[var(--surface)] flex flex-col items-center justify-center text-center">
-                                    <div class="text-lg font-semibold text-[var(--ink)] leading-none">{{ $count }}</div>
-                                    <div class="text-[10px] text-[var(--muted)] leading-none mt-1">gesamt</div>
+                        @else
+                            <div class="insurance-analysis-empty">
+                                <i class="fal fa-info-circle" aria-hidden="true"></i>
+                                <div>
+                                    <h3>Noch keine Auswertung</h3>
+                                    <p>Sobald erste Bewertungen eingehen, erscheint hier eine Auswertung.</p>
                                 </div>
                             </div>
-                        </div>
+                        @endif
                     </div>
-    
-                </div>
-    
-    
-                {{-- DASHBOARD: Auswertung in Cards (hell) --}}
-                <div class="mt-6">
-                    @if($hasDetailInsuranceRatings)
-                        <div class="">
-                            {{-- große Card links (2/3) --}}
-                            <div class="lg:col-span-2 rounded-2xl bg-[var(--surface)] border border-[var(--line)] shadow p-5">
-                                <x-insurance.insurance-detail-insurance-ratings
-                                    :detailInsuranceRating="$detailInsuranceRating"
-                                    :insurance="$insurance"
-                                    :autoSummaryItems="$autoSummaryItems"
-                                />
-                            </div>
-                        </div>
-                    @else
-                        <div class="mt-6 p-4 bg-yellow-50 border border-yellow-200 text-yellow-800 rounded-lg flex items-start gap-3">
-                            <svg class="w-6 h-6 mt-1 flex-none text-yellow-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M12 2a10 10 0 100 20 10 10 0 000-20z" />
-                            </svg>
-                            <div>
-                                <h3 class="font-semibold text-base mb-1 ">Noch keine detaillierte Auswertung</h3>
-                                <p class="text-sm ">
-                                    Für diese Versicherung liegen aktuell noch keine ausreichend bewerteten Fälle vor.
-                                    Sobald erste Bewertungen eingegangen sind, wird hier eine Auswertung angezeigt.
-                                </p>
-                            </div>
-                        </div>
-                    @endif
-                </div>
-
-            </div>
-            <div class="md:hidden mt-8">
-<div
-    class="relative"
-    wire:key="insurance-mobile-swiper-{{ $insurance->id }}"
-    x-data="{
-        swiper: null,
-        active: 0,
-
-        // Livewire v3: entangle auf die ID (nicht auf ein Model-Objekt)
-        subTypeId: $wire.entangle('subTypeFilterSubTypeId').live,
-
-        init() {
-            this.initSwiper();
-
-            // Reagiere gezielt auf Filter-ID Änderungen
-            this.$watch('subTypeId', () => {
-                this.reInitAfterDomPatch();
-            });
-
-            // Extra stabil: nach JEDEM Livewire-DOM-Patch einmal prüfen
-            document.addEventListener('livewire:initialized', () => {
-                Livewire.hook('message.processed', () => {
-                    // hält Swiper auch bei pagination/loadMore stabil
-                    this.safeUpdate();
-                });
-            });
-        },
-
-        initSwiper() {
-            if (this.swiper) return;
-
-            this.swiper = new Swiper(this.$refs.mobileSwiper, {
-                slidesPerView: 1,
-                spaceBetween: 20,
-                autoHeight: false,
-                observer: true,
-                observeParents: true,
-                pagination: {
-                    el: this.$refs.pagination,
-                    clickable: true,
-                },
-                on: {
-                    slideChange: () => {
-                        this.active = this.swiper?.activeIndex ?? 0;
-                    },
-                },
-            });
-
-            this.active = this.swiper?.activeIndex ?? 0;
-        },
-
-        destroySwiper() {
-            if (!this.swiper) return;
-            try {
-                this.active = this.swiper.activeIndex ?? this.active ?? 0;
-                this.swiper.destroy(true, true);
-            } catch (e) {}
-            this.swiper = null;
-        },
-
-        safeUpdate() {
-            if (!this.swiper) return;
-
-            const keep = this.active ?? 0;
-
-            requestAnimationFrame(() => {
-                requestAnimationFrame(() => {
-                    this.swiper.update();
-                    this.swiper.updateSlides();
-                    this.swiper.updateProgress();
-                    this.swiper.updateSlidesClasses();
-
-                    const max = Math.max(0, this.swiper.slides.length - 1);
-                    this.swiper.slideTo(Math.min(keep, max), 0);
-                });
-            });
-        },
-
-        reInitAfterDomPatch() {
-            // Wichtig: erst wenn Livewire DOM fertig ist!
-            this.$nextTick(() => {
-                requestAnimationFrame(() => {
-                    requestAnimationFrame(() => {
-                        this.destroySwiper();
-                        this.initSwiper();
-                    });
-                });
-            });
-        },
-    }"
-    x-init="init()"
->
-                    {{-- SWIPER --}}
-                    <div class="swiper" x-ref="mobileSwiper">
-                        <div class="swiper-wrapper">
-
-                            {{-- ===================================================== --}}
-                            {{-- SLIDE 1: KPIs (ALLE 3 in EINEM Slide) --}}
-                            {{-- ===================================================== --}}
-                            <div class="swiper-slide">
-                                <div class="rounded-2xl bg-[var(--surface)] border border-[var(--line)] shadow p-3">
-                                    <div class="flex items-center justify-between mb-2">
-                                        <h3 class="text-sm font-semibold text-[var(--ink)] flex items-center gap-2">
-                                            <i class="fal fa-chart-line text-[var(--accent)]"></i>
-                                            <span>Übersicht</span>
-                                        </h3>
-                                        <div x-data="{ show: false }" class="relative">
-                                            <!-- Info-Icon -->
-                                            <button
-                                                @mouseenter="show = true"
-                                                @mouseleave="show = false"
-                                                @click.away="show = false"
-                                                @click.prevent="show = true"
-                                                x-ref="anchor"
-                                                class="text-[var(--muted)] hover:text-gray-600 focus:outline-none -mt-4"
-                                                aria-label="Hinweis zur Logo-Nutzung"
-                                                type="button"
-                                            >
-                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                                <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M12 20.5C6.75 20.5 2.5 16.25 2.5 11S6.75 1.5 12 1.5 21.5 5.75 21.5 11 17.25 20.5 12 20.5z" />
-                                                </svg>
-                                            </button>
-                                            <!-- Hinweis-Box -->
-                                            <div
-                                                x-show="show"
-                                                x-transition
-                                                x-anchor.offset.10="$refs.anchor"
-                                                x-cloak
-                                                class="w-64 z-50 bg-[var(--surface-soft)] text-sm text-[var(--ink)] rounded shadow-lg p-3"
-                                            >
-                                                <p class="leading-snug">
-                                                Angezeigt ist der Gesamtwert aller Sparten.
-                                                Für die ⌀ Auszahlungsdauer je Sparte bitte den Filter nutzen.
-                                                </p>
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    <div class="grid grid-cols-1 gap-2">
-                                        {{-- KPI 1 --}}
-                                        <div class="rounded-2xl bg-[var(--surface)] border border-[var(--line)] shadow p-2">
-                                            <div class="flex items-start justify-between gap-4">
-                                                <p class="text-sm text-[var(--ink)] flex items-center gap-2">
-                                                    <i class="fal fa-clock text-primary fa-lg"></i>
-                                                    Ø Regulierungsdauer 
-                                                </p>
-
-                                                <div class="relative w-[70px] h-[70px]  shrink-0">
-                                                    <div class="absolute inset-0 rounded-full bg-[var(--surface-soft)]"></div>
-                                                    <div
-                                                        class="absolute inset-0 rounded-full"
-                                                        style="background: conic-gradient(var(--accent) {{ $daysPct }}%, var(--tray) 0);"
-                                                    ></div>
-                                                    <div class="absolute inset-[6px] rounded-full bg-[var(--surface)] flex flex-col items-center justify-center">
-                                                        <div class="text-lg font-semibold">{{ $days }}</div>
-                                                        <div class="text-[10px] text-[var(--muted)]">Tage</div>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </div>
-
-                                        {{-- KPI 2 --}}
-                                        <div class="rounded-2xl bg-[var(--surface)] border border-[var(--line)] shadow p-2">
-                                            <div class="flex items-start justify-between gap-4">
-                                                <p class="text-sm text-[var(--ink)] flex items-center gap-2">
-                                                    <i class="fal fa-star text-amber-500 fa-lg"></i>
-                                                    Gesamtbewertung
-                                                </p>
-
-                                                <div class="relative  w-[70px] h-[70px]  shrink-0">
-                                                    <div class="absolute inset-0 rounded-full bg-[var(--surface-soft)]"></div>
-                                                    <div
-                                                        class="absolute inset-0 rounded-full"
-                                                        style="background: conic-gradient(var(--gold) {{ $scorePct }}%, var(--tray) 0);"
-                                                    ></div>
-                                                    <div class="absolute inset-[6px] rounded-full bg-[var(--surface)] flex items-center justify-center">
-                                                        <div class="text-lg font-semibold">
-                                                            {{ $score5 !== null ? number_format($score5, 1, ',', '.') : '–' }}
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </div>
-
-                                        {{-- KPI 3 --}}
-                                        <div class="rounded-2xl bg-[var(--surface)] border border-[var(--line)] shadow p-2">
-                                            <div class="flex items-start justify-between gap-4">
-                                                <div class="space-y-1">
-                                                    <p class="text-sm text-[var(--ink)] flex items-center gap-2">
-                                                        <i class="fal fa-comments text-emerald-500 fa-lg"></i>
-                                                        Bewertungen
-                                                    </p>
-
-                                                    <div class="space-y-0.5 text-[11px] text-[var(--muted)]">
-                                                        @foreach ($regulationTypeLegend as $entry)
-                                                            <div class="flex items-center gap-2 leading-none">
-                                                                <span class="inline-block h-2 w-2 rounded-full" style="background-color: {{ $entry['color'] }};"></span>
-                                                                <span><span class="font-semibold text-[var(--ink)]">{{ $entry['count'] }}</span> {{ $entry['label'] }}</span>
-                                                            </div>
-                                                        @endforeach
-                                                    </div>
-                                                </div>
-
-                                                <div class="relative  w-[70px] h-[70px]  shrink-0">
-                                                    <div class="absolute inset-0 rounded-full bg-[var(--surface-soft)]"></div>
-                                                    <div
-                                                        class="absolute inset-0 rounded-full"
-                                                        style="background: {{ $countDonutGradient }};"
-                                                    ></div>
-                                                    <div class="absolute inset-[6px] rounded-full bg-[var(--surface)] flex flex-col items-center justify-center">
-                                                        <div class="text-lg font-semibold">{{ $count }}</div>
-                                                        <div class="text-[10px] text-[var(--muted)]">gesamt</div>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
+                    <div class="swiper-slide" id="insurance-analysis-panel-2" x-bind:inert="active !== 2 ? '' : null">
+                        @if ($hasDetailInsuranceRatings)
+                            <div class="insurance-analysis">
+                                <h3 class="insurance-analysis-title">
+                                    <i class="fal fa-comment-alt text-[var(--accent)]" aria-hidden="true"></i>
+                                    KI-Kommentar
+                                </h3>
+                                <div class="mt-3 text-sm leading-relaxed">
+                                    <x-ui.read-more-typewriter
+                                        :text="$detailInsuranceRating->ai_comment ?: 'Kein Kommentar vorhanden.'"
+                                        limitPx="200"
+                                        speed="0.5"
+                                    />
                                 </div>
                             </div>
-
-                            {{-- ===================================================== --}}
-                            {{-- SLIDE 2: Kompakte Auswertung --}}
-                            {{-- ===================================================== --}}
-                            <div class="swiper-slide">
-                                <div class="">
-                                    <div class="rounded-2xl bg-[var(--surface)] border border-[var(--line)] shadow p-3  flex flex-col">
-                                        <div class="flex items-center gap-2 mb-3">
-                                            <h3 class="text-xs font-semibold text-[var(--ink)] flex items-center gap-2">
-                                                <i class="fal fa-list-check text-[var(--accent)]"></i>
-                                                Kompakte Auswertung
-                                            </h3>
-                                        </div>
-
-                                        <div class=" p-3.5 flex-1">
-                                            <ul class="space-y-2.5">
-                                                @foreach ($autoSummaryItems as $item)
-                                                    <li class="flex items-start gap-2.5 text-xs text-[var(--ink)] leading-relaxed rounded-lg border border-[var(--line)] bg-slate-50/80 p-2">
-                                                        <span class="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-teal-600 text-white">
-                                                            <i class="fal {{ $item['icon'] ?? 'fa-check' }} text-[10px]"></i>
-                                                        </span>
-                                                        <span>{{ $item['text'] ?? '' }}</span>
-                                                    </li>
-                                                @endforeach
-                                            </ul>
-                                        </div>
-                                    </div>
+                        @else
+                            <div class="insurance-analysis-empty">
+                                <i class="fal fa-info-circle" aria-hidden="true"></i>
+                                <div>
+                                    <h3>Noch keine Auswertung</h3>
+                                    <p>Sobald erste Bewertungen eingehen, erscheint hier eine Auswertung.</p>
                                 </div>
                             </div>
-
-                            {{-- ===================================================== --}}
-                            {{-- SLIDE 3: Scorings --}}
-                            {{-- ===================================================== --}}
-                            <div class="swiper-slide">
-                                <div class="">
-
-                                    @if($hasDetailInsuranceRatings)
-                                        <div class="rounded-2xl bg-[var(--surface)] border border-[var(--line)] shadow p-3 pb-5">
-                                            <div class="flex items-center justify-between mb-3">
-                                                <h3 class="text-xs font-semibold text-[var(--ink)] flex items-center gap-2">
-                                                    <i class="fal fa-chart-bar text-[var(--accent)]"></i>
-                                                    Scorings
-                                                </h3>
-                                                <span class="text-[10px] text-[var(--muted)] rounded-full bg-[var(--surface-soft)] px-2 py-0.5">
-                                                    Ø / 5
-                                                </span>
-                                            </div>
-
-                                            <div class="space-y-6 my-3">
-                                                {{-- Scoring --}}
-                                                <div class="rounded-xl bg-[var(--surface)] p-2.5 shadow-sm border border-[var(--line)] flex flex-wrap items-center justify-between">
-                                                    <span class="text-xs text-[var(--ink)] flex items-center gap-2">
-                                                        <i class="fal fa-clock text-primary "></i>
-                                                                <span>Dauer&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>
-                                                    </span>
-                                                    <x-insurance.insurance-rating-stars :score="$detailInsuranceRating->speed" :size="'md'"/>
-                                                </div>
-
-                                                <div class="rounded-xl bg-[var(--surface)] p-2.5 shadow-sm border border-[var(--line)] flex flex-wrap items-center justify-between">
-                                                    <span class="text-xs text-[var(--ink)] flex items-center gap-2">
-                                                        <i class="fal fa-headset text-primary "></i>
-                                                        Kundenservice
-                                                    </span>
-                                                    <x-insurance.insurance-rating-stars :score="$detailInsuranceRating->communication" :size="'md'"/>
-                                                </div>
-
-                                                <div class="rounded-xl bg-[var(--surface)] p-2.5 shadow-sm border border-[var(--line)] flex flex-wrap items-center justify-between">
-                                                    <span class="text-xs text-[var(--ink)] flex items-center gap-2">
-                                                        <i class="fal fa-balance-scale text-primary "></i>
-                                                                <span>Fairness&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>
-                                                    </span>
-                                                    <x-insurance.insurance-rating-stars :score="$detailInsuranceRating->fairness" :size="'md'"/>
-                                                </div>
-
-                                                <div class="rounded-xl bg-[var(--surface)] p-2.5 shadow-sm border border-[var(--line)] flex flex-wrap items-center justify-between">
-                                                    <span class="text-xs text-[var(--ink)] flex items-center gap-2">
-                                                        <i class="fal fa-eye text-primary "></i>
-                                                                <span>Transparenz&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>
-                                                    </span>
-                                                    <x-insurance.insurance-rating-stars :score="$detailInsuranceRating->transparency" :size="'md'"/>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    @else
-                                        <div class="rounded-xl bg-yellow-50 border border-yellow-200 text-yellow-800 p-4 flex gap-3">
-                                            <i class="fal fa-exclamation-triangle mt-0.5"></i>
-                                            <div>
-                                                <p class="font-semibold">Noch keine Auswertung</p>
-                                                <p class="text-sm">
-                                                    Sobald erste Bewertungen eingehen, erscheint hier eine Auswertung.
-                                                </p>
-                                            </div>
-                                        </div>
-                                    @endif
-
-                                </div>
-                            </div>
-
-                            {{-- ===================================================== --}}
-                            {{-- SLIDE 4: KI-Kommentar --}}
-                            {{-- ===================================================== --}}
-                            <div class="swiper-slide">
-                                <div class="">
-
-                                    @if($hasDetailInsuranceRatings)
-                                        <div class="rounded-2xl bg-[var(--surface)] border border-[var(--line)] shadow p-3">
-                                            <div class="flex items-center gap-2 mb-3">
-                                                <h3 class="text-xs font-semibold text-[var(--ink)] flex items-center gap-2">
-                                                    <i class="fal fa-comment-alt text-[var(--accent)]"></i>
-                                                    KI-Kommentar
-                                                </h3>
-                                            </div>
-
-                                            <div class="rounded-xl bg-[var(--surface)] p-3 shadow-sm border border-[var(--line)] text-sm text-[var(--ink)] leading-relaxed">
-                                                <x-ui.read-more-typewriter
-                                                    :text="$detailInsuranceRating->ai_comment ?: 'Kein Kommentar vorhanden.'"
-                                                    limitPx="200"
-                                                    speed="0.5"
-                                                />
-                                            </div>
-                                        </div>
-                                    @else
-                                        <div class="rounded-xl bg-yellow-50 border border-yellow-200 text-yellow-800 p-4 flex gap-3">
-                                            <i class="fal fa-exclamation-triangle mt-0.5"></i>
-                                            <div>
-                                                <p class="font-semibold">Noch keine Auswertung</p>
-                                                <p class="text-sm">
-                                                    Sobald erste Bewertungen eingehen, erscheint hier eine Auswertung.
-                                                </p>
-                                            </div>
-                                        </div>
-                                    @endif
-
-                                </div>
-                            </div>
-
-                        </div>
+                        @endif
                     </div>
-
-                    {{-- Pagination --}}
-                    <div x-ref="pagination" class="bg-[var(--surface)] rounded-xl swiper-pagination mt-4 !relative !bottom-0 !w-[70px] mx-auto"></div>
-
                 </div>
             </div>
         </div>
     </div>
 
-     <div class="mt-6">
-        <div class="app-shell py-6">
-            @if($publishedRatingsCount > 0)
-                <h2 class="text-sm font-semibold text-[var(--ink)] flex items-center gap-2">
-                    <span class="w-max text-[var(--ink)]">Bewertungen</span>
-                    <span class="ml-2 bg-[var(--surface)] text-[var(--accent)] text-xs shadow border border-[var(--line)] font-bold aspect-square px-2 py-1 flex items-center justify-center rounded-full h-7 leading-none">
-                        {{ $publishedRatingsCount }}
-                    </span>
-                </h2>
+    @if ($publishedRatingsCount > 0)
+        <section id="versicherer-bewertungen" class="app-shell insurance-profile-reviews" aria-labelledby="insurance-profile-reviews-title">
+            <h2 id="insurance-profile-reviews-title">
+                Bewertungen
+                <span>{{ $publishedRatingsCount }}</span>
+            </h2>
                 <x-filter.filter-container>
                     <x-slot name="filters">
                         <div class="p-2 mb-2">
@@ -676,9 +391,7 @@
                         @endif
                     </x-slot>
                 </x-filter.filter-container>
-            @endif
-        </div>
-    </div>
-
+        </section>
+    @endif
 </div>
 

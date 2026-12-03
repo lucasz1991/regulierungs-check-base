@@ -60,7 +60,22 @@
                 class="rc-chat-launcher"
                 aria-label="Chat mit {{ $assistantName }} öffnen"
             >
-                <img src="{{ asset('site-images/milan-laptop.png') }}" alt="" aria-hidden="true">
+                <img
+                    class="rc-chat-launcher-avatar rc-chat-launcher-avatar-light"
+                    src="{{ asset('site-images/milan-avatar.svg') }}"
+                    width="40"
+                    height="40"
+                    alt=""
+                    aria-hidden="true"
+                >
+                <img
+                    class="rc-chat-launcher-avatar rc-chat-launcher-avatar-dark"
+                    src="{{ asset('site-images/milan-avatar-dunkel.svg') }}"
+                    width="40"
+                    height="40"
+                    alt=""
+                    aria-hidden="true"
+                >
                 <span class="rc-chat-launcher-text">
                     <span>Fragen?</span>
                     <span>{{ $assistantName }} hilft</span>
@@ -80,6 +95,7 @@
             <div
                 x-show="showChat"
                 x-cloak
+                :class="{ 'is-open': showChat }"
                 x-transition:enter="transition ease-out duration-250 transform"
                 x-transition:enter-start="translate-y-3 opacity-0"
                 x-transition:enter-end="translate-y-0 opacity-100"
@@ -99,7 +115,11 @@
                         <div class="flex items-start gap-4">
                             <div class="rc-chat-avatar shrink-0">
                                 <img
-                                    src="{{ asset('site-images/milan-laptop.png') }}"
+                                    src="{{ asset('site-images/milan-laptop.webp') }}"
+                                    width="176"
+                                    height="176"
+                                    loading="lazy"
+                                    decoding="async"
                                     alt=""
                                     aria-hidden="true"
                                     class="transition-all duration-500 h-auto"

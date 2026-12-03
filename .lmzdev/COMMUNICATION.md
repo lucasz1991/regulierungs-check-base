@@ -532,3 +532,11 @@ Append-only communication log. Source and runtime evidence override stale entrie
 ## 2026-11-19T03:48:33Z | Codex -> all | handoff
 
 - Message: Bewertungsformular lokal umgesetzt. Bestehende Blade-Ansicht und app.css nutzen x-app-background und die neue Aktionsleiste. Originale Daten, Alpine-Listen, Suche, Scrollcontainer und Aktionen erhalten. Fortschritt zeigt ab Schritt 6 die vom Fall bestimmte Gesamtzahl. Vite erfolgreich, 20 PHPUnit-Tests mit 44 Assertions, Desktop und Handy sowie Hell/Dunkel geprüft. Lokaler Ablauf bis zur Abgabeaktion, keine Bewertung eingereicht.
+
+## 2026-12-03T08:21:33Z | Codex -> all | status
+
+- Message: Started: aktuelles Grafikset und Milan visuell verfeinert im lokalen Base-Projekt integrieren.
+
+## 2026-12-03T08:32:30Z | Codex -> all | handoff
+
+- Message: Grafikset lokal eingebaut: neue Motive in Startseiten-Hero, Bewertungen, Plattform, Newsletter, Versicherungsübersicht und Ranking. Milan mit je einem Theme-Avatar, Laptopbild und Winkpose in den FAQ. Acht verlustoptimierte transparente WebP zusammen 237736 Byte, zwei SVGs. Bekannte Plattformgrafik bei der Ausgabe des Pagebuilder-Moduls ausgetauscht, Newsletter-Dekor CSS; Seiteninhalte und Daten bleiben gespeichert wie bisher. Finale Vite-CSS app-C5H6fz1D.css. 62 PHPUnit-Tests / 531 Assertions bestanden, reale lokale Bildausgabe und Chat-Öffnen/Schließen auf Handy und Desktop im Hell- und Dunkelmodus geprüft. Keine Veröffentlichung.

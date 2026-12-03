@@ -1,12 +1,15 @@
 <div class="app-page app-faq-page" wire:loading.class="cursor-wait">
     <div class="app-shell">
         <div class="mx-auto max-w-4xl">
-            <div class="app-faq-search relative mb-8 flex items-center gap-3 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-2 pl-5 focus-within:border-[var(--accent)] focus-within:ring-4 focus-within:ring-[var(--surface-soft)]">
-                <svg class="h-5 w-5 shrink-0 text-[var(--accent)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path stroke-linecap="round" d="m15.5 15.5 4.5 4.5" /></svg>
-                <input type="search" wire:model.live.debounce.250ms="search" aria-label="Fragen und Antworten durchsuchen" placeholder="Frage oder Stichwort eingeben …" class="min-w-0 flex-1 border-0 bg-transparent py-3 text-base text-[var(--ink)] shadow-none placeholder:text-[var(--muted)] focus:ring-0" />
-                <button type="button" wire:click="$set('search', '')" x-show="$wire.search.length > 0" x-cloak class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--muted)] hover:bg-[var(--surface-soft)] hover:text-[var(--ink)]" aria-label="Suche löschen" title="Suche löschen">
-                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path stroke-linecap="round" d="m6 6 12 12M18 6 6 18" /></svg>
-                </button>
+            <div class="app-faq-intro">
+                <div class="app-faq-search relative flex min-w-0 flex-1 items-center gap-3 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-2 pl-5 focus-within:border-[var(--accent)] focus-within:ring-4 focus-within:ring-[var(--surface-soft)]">
+                    <svg class="h-5 w-5 shrink-0 text-[var(--accent)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path stroke-linecap="round" d="m15.5 15.5 4.5 4.5" /></svg>
+                    <input type="search" wire:model.live.debounce.250ms="search" aria-label="Fragen und Antworten durchsuchen" placeholder="Frage oder Stichwort eingeben …" class="min-w-0 flex-1 border-0 bg-transparent py-3 text-base text-[var(--ink)] shadow-none placeholder:text-[var(--muted)] focus:ring-0" />
+                    <button type="button" wire:click="$set('search', '')" x-show="$wire.search.length > 0" x-cloak class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--muted)] hover:bg-[var(--surface-soft)] hover:text-[var(--ink)]" aria-label="Suche löschen" title="Suche löschen">
+                        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path stroke-linecap="round" d="m6 6 12 12M18 6 6 18" /></svg>
+                    </button>
+                </div>
+                <img class="app-faq-milan" src="{{ asset('site-images/milan-gruss.webp') }}" width="420" height="420" alt="" decoding="async">
             </div>
 
             <div class="space-y-3">

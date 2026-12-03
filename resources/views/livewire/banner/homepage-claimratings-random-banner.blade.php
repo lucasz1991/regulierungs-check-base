@@ -4,6 +4,7 @@
             <h2 id="experience-title">Aktuelle Bewertungen</h2>
             <p>Hier findest du eine zufällige Auswahl an aktuellen Bewertungen.</p>
         </div>
+        <img class="experience-art" src="{{ asset('site-images/erfahrungen-teilen.webp') }}" width="380" height="380" alt="" loading="lazy" decoding="async">
     </div>
     @if ($claimRatings->isNotEmpty())
         <div class="review-stack carousel-track" id="reviews-track" data-carousel-track role="list" aria-label="Aktuelle Bewertungen" tabindex="0">

@@ -22,7 +22,14 @@
     {{ $attributes->merge(['class' => 'app-filter-layout']) }}
 >
     <div class="pb-8">
-        <div x-show="!$store.nav.isScreenXl" x-cloak class="mb-5 flex justify-end">
+        @isset($toolbar)
+            <div class="app-filter-toolbar mb-5 flex items-end gap-3">
+                <div class="app-filter-toolbar-content min-w-0 flex-1">{{ $toolbar }}</div>
+        @endisset
+        <div x-show="!$store.nav.isScreenXl" x-cloak @class([
+            'app-filter-mobile-toggle flex shrink-0 justify-end',
+            'mb-5' => !isset($toolbar),
+        ])>
             <button type="button" x-ref="filterToggle" @click="toggleFilters()" :aria-expanded="String(showFilters)" :aria-controls="$id('app-filter-panel')"
                 class="app-button-secondary inline-flex min-h-11 items-center justify-center gap-3 px-5">
                 <svg aria-hidden="true" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
@@ -31,6 +38,9 @@
                 Filter
             </button>
         </div>
+        @isset($toolbar)
+            </div>
+        @endisset
 
         <div class="relative min-[1180px]:flex min-[1180px]:items-start min-[1180px]:gap-7">
             <aside

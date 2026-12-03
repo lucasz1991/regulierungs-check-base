@@ -23,6 +23,15 @@
                     '~<!--[\s\S]*?-->|<(script|style|textarea|title)\b(?:[^>"\']|"[^"]*"|\'[^\']*\')*>[\s\S]*?</\1\s*>|</?[a-z][a-z0-9:-]*(?:[^>"\']|"[^"]*"|\'[^\']*\')*>|[^<]+~i',
                     function ($token) use ($moduleContext) {
                         if (str_starts_with($token[0], '<')) {
+                            if ($moduleContext === 'content'
+                                && str_starts_with(strtolower($token[0]), '<img ')
+                                && preg_match('~\sid\s*=\s*(["\'])iy6zb\1~i', $token[0])
+                                && str_contains($token[0], '/UbHARWpUi56TznFZBGyMsAW1WwykmBprAfgYP6S9.png')) {
+                                // Replace the former illustration on the public homepage render only.
+                                return '<img id="iy6zb" src="' . e(asset('site-images/ueber-die-plattform.webp')) . '"'
+                                    . ' width="640" height="640" alt="" loading="lazy" decoding="async">';
+                            }
+
                             return preg_replace('~^(</?)h1(?=[\s/>])~i', '$1h2', $token[0]);
                         }
 
