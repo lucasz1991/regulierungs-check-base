@@ -1,146 +1,113 @@
 <x-layouts.auth-layout>
-    <x-slot name="title">
-    Willkommen zurück!
-    </x-slot>
-    <x-slot name="description">
-    Willkommen zurück bei Regulierungs-CHECK! Melde dich jetzt an, um auf deine Bewertungen zuzugreifen, neue Erfahrungen mit Versicherungen zu teilen oder den aktuellen Stand deiner Einreichungen zu verfolgen. Transparent, unabhängig und einfach.
-    </x-slot>
+    <x-slot name="title">Anmelden</x-slot>
+    <x-slot name="description">Greife auf deine Bewertungen zu.</x-slot>
+    <x-slot name="aside">Deine Bewertungen im Überblick</x-slot>
+
     <x-slot name="form">
-      <div class="mt-2">
+        @php($returnToWheel = request()->query('return_to') === '/gluecksrad')
 
-    @if ($socialProviders !== [])
-        <div class="mb-5 grid gap-3 sm:grid-cols-2">
-            @foreach ($socialProviders as $provider)
-                <x-social-provider-button
-                    :provider="$provider"
-                    :href="route('social.redirect', ['provider' => $provider, 'return_to' => request()->query('return_to') === '/gluecksrad' ? '/gluecksrad' : '/dashboard'])"
-                    intent="login"
-                />
-            @endforeach
-        </div>
-        <div class="mb-5 flex items-center gap-3 text-xs font-semibold uppercase tracking-widest text-[var(--muted)]"><span class="h-px flex-1 bg-slate-200"></span>oder<span class="h-px flex-1 bg-slate-200"></span></div>
-    @endif
+        @if (session()->has('status'))
+            <p class="app-auth-status" role="status" tabindex="-1" data-auth-feedback>{{ session('status') }}</p>
+        @endif
 
-    <x-input-error for="social" class="mb-5" />
+        <form wire:submit.prevent="login" class="app-auth-form grid gap-4">
+            @csrf
 
-    <form wire:submit.prevent="login" class="space-y-5">
-        @csrf
+            @error('credentials')
+                <p class="app-auth-error" role="alert" tabindex="-1" data-auth-feedback>{{ $message }}</p>
+            @enderror
 
-        {{-- E-Mail --}}
-        <div>
-            <x-label for="email" value="E-Mail" />
-            <x-input
-                id="email"
-                type="email"
-                wire:model="email"
-                required
-                autofocus
-                autocomplete="username"
-                placeholder="name@beispiel.de"
-                class="mt-1 block w-full rounded-xl border-[var(--line)] p-3
-                       focus:ring-2 focus:ring-primary focus:border-primary"
-            />
-            <x-input-error for="email" class="mt-2" />
-        </div>
-
-        {{-- Passwort --}}
-        <div x-data="{ show: false }">
-            <label for="password" class="block text-sm font-medium text-[var(--ink)]">
-                Passwort
-            </label>
-
-            <div class="relative mt-1">
-                <input
-                    :type="show ? 'text' : 'password'"
-                    id="password"
-                    wire:model="password"
-                    autocomplete="current-password"
+            <div class="app-auth-field">
+                <x-label for="email" value="E-Mail" />
+                <x-input
+                    id="email"
+                    type="email"
+                    wire:model="email"
                     required
-                    placeholder="••••••••"
-                    class="app-control w-full rounded-xl border-[var(--line)] p-3 pr-12
-                           focus:ring-2 focus:ring-primary focus:border-primary"
+                    autocomplete="username"
+                    placeholder="name@beispiel.de"
+                    :aria-invalid="$errors->has('email') ? 'true' : null"
+                    :aria-describedby="$errors->has('email') ? 'login-email-error' : null"
+                    class="mt-1 block w-full"
                 />
-
-                <button
-                    type="button"
-                    @click="show = !show"
-                    class="absolute inset-y-0 right-0 px-4 flex items-center
-                           text-[var(--muted)] hover:text-[var(--ink)] transition"
-                    title="Passwort anzeigen"
-                    :aria-label="show ? 'Passwort verbergen' : 'Passwort anzeigen'"
-                    :aria-pressed="String(show)"
-                >
-                    <i class="fal" :class="show ? 'fa-eye-slash' : 'fa-eye'"></i>
-                </button>
+                @error('email')
+                    <p id="login-email-error" class="app-auth-error" role="alert">{{ $message }}</p>
+                @enderror
             </div>
 
-            <x-input-error for="password" class="mt-2" />
+            <div class="app-auth-field" x-data="{ show: false }">
+                <x-label for="password" value="Passwort" />
+
+                <div class="app-auth-password relative mt-1">
+                    <input
+                        type="password"
+                        :type="show ? 'text' : 'password'"
+                        id="password"
+                        wire:model="password"
+                        autocomplete="current-password"
+                        required
+                        @error('password') aria-invalid="true" aria-describedby="login-password-error" @enderror
+                        class="app-control w-full pr-12"
+                    >
+                    <button
+                        type="button"
+                        @click="show = !show"
+                        :aria-label="show ? 'Passwort verbergen' : 'Passwort anzeigen'"
+                        :aria-pressed="String(show)"
+                        aria-controls="password"
+                        class="absolute inset-y-0 right-0 grid w-11 place-items-center text-[var(--muted)] hover:text-[var(--ink)]"
+                    >
+                        <i class="fal" :class="show ? 'fa-eye-slash' : 'fa-eye'" aria-hidden="true"></i>
+                    </button>
+                </div>
+
+                @error('password')
+                    <p id="login-password-error" class="app-auth-error" role="alert">{{ $message }}</p>
+                @enderror
+
+                @if (Route::has('password.request'))
+                    <div class="mt-1 flex justify-end">
+                        <a href="{{ route('password.request') }}" wire:navigate class="inline-flex min-h-8 items-center text-sm font-medium underline underline-offset-2">
+                            Passwort vergessen?
+                        </a>
+                    </div>
+                @endif
+            </div>
+
+            <label for="remember_me" class="app-auth-choice flex min-h-8 cursor-pointer items-center gap-3 text-sm text-[var(--ink)]">
+                <input id="remember_me" type="checkbox" wire:model="remember" class="h-5 w-5 shrink-0 rounded border-[var(--line)] text-[var(--accent)] focus:ring-[var(--accent)]">
+                <span>Angemeldet bleiben</span>
+            </label>
+
+            <div class="app-auth-actions">
+                <button type="submit" wire:loading.attr="disabled" wire:target="login" class="app-button w-full justify-center">
+                    <span wire:loading.remove wire:target="login">Einloggen</span>
+                    <span wire:loading wire:target="login">Anmeldung läuft …</span>
+                </button>
+            </div>
+        </form>
+
+        <div class="app-auth-other">
+            @error('social')
+                <p class="app-auth-error" role="alert" tabindex="-1" data-auth-feedback>{{ $message }}</p>
+            @enderror
+
+            @if ($socialProviders !== [])
+                <div class="grid gap-2 sm:grid-cols-2" role="group" aria-label="Weitere Anmeldewege">
+                    @foreach ($socialProviders as $provider)
+                        <x-social-provider-button
+                            :provider="$provider"
+                            :href="route('social.redirect', ['provider' => $provider, 'return_to' => $returnToWheel ? '/gluecksrad' : '/dashboard'])"
+                            intent="login"
+                        />
+                    @endforeach
+                </div>
+            @endif
+
+            <p class="text-center text-sm text-[var(--muted)]">
+                Noch kein Konto?
+                <a href="{{ route('register', $returnToWheel ? ['return_to' => '/gluecksrad'] : []) }}" wire:navigate class="font-semibold underline underline-offset-2">Registrieren</a>
+            </p>
         </div>
-
-{{-- Remember --}}
-<div class="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
-
-    <label for="remember_me" class="flex items-center gap-3 cursor-pointer select-none">
-        <!-- Toggle -->
-        <div>
-            <input
-                id="remember_me"
-                type="checkbox"
-                wire:model="remember"
-                class="sr-only peer"
-            />
-
-            <div
-                class="relative w-9 h-5 bg-gray-200 rounded-full
-                       peer-focus:outline-none
-                       peer-focus:ring-4 peer-focus:ring-primary/30
-                       peer-checked:bg-primary
-                       after:content-['']
-                       after:absolute after:top-[2px] after:left-[2px]
-                       after:h-4 after:w-4 after:bg-[var(--surface)]
-                       after:border after:border-[var(--line)]
-                       after:rounded-full after:transition-all
-                       peer-checked:after:translate-x-full"
-            ></div>
-        </div>
-
-        <span class="text-sm text-[var(--ink)]">
-            Angemeldet bleiben
-        </span>
-    </label>
-
-    @if (Route::has('password.request'))
-        <a href="{{ route('password.request') }}"
-           class="text-sm text-primary hover:text-blue-500 transition">
-            Passwort vergessen?
-        </a>
-    @endif
-
-</div>
-
-        {{-- Actions --}}
-        <div class="pt-4 space-y-3">
-            <x-buttons.button-basic
-                mode="layoutprimary"
-                size="lg"
-                class="app-button w-full justify-center"
-                wire:click.prevent="login"
-            >
-                Einloggen
-            </x-buttons.button-basic>
-
-            <x-buttons.button-basic
-                mode="layoutsecondary"
-                href="{{ route('register') }}"
-                class="app-button-secondary w-full justify-center"
-            >
-                Registrieren
-            </x-buttons.button-basic>
-        </div>
-
-    </form>
-
-</div>
-
     </x-slot>
 </x-layouts.auth-layout>

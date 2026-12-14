@@ -8,94 +8,79 @@
     $hasSideLayout = in_array($layout, ['image_left', 'image_right'], true) && count($secondaryImages) > 0;
     $mediaAfterContent = in_array($layout, ['image_bottom', 'image_right'], true);
     $pagebuilderHasContainer = str_contains($pagebuilderHtml, 'data-news-container="true"');
+    $hasPagebuilderContent = $project && $pagebuilderHtml !== '';
+    $pagebuilderLeadHtml = $pagebuilderLeadHtml ?? '';
+    $newsIndexHref = $newsIndexHref ?? route('news.index');
+    $title = strip_tags((string) $post->title);
+    $displayTitle = preg_replace('/\s+:/u', ':', $title) ?? $title;
 @endphp
 
 <div
-    class="min-h-screen w-full bg-white text-[var(--ink)] app-background-canvas app-news-page app-news-detail"
+    class="min-h-screen w-full text-[var(--ink)] app-background-canvas app-news-page app-news-detail"
 >
-    <article>
-        <header class="app-news-hero relative isolate flex min-h-[22rem] w-full overflow-hidden bg-gradient-to-br from-primary via-primary-light to-secondary sm:min-h-[27rem] lg:min-h-[31rem]">
-            @if($heroImage)
-                <img
-                    src="{{ $heroImage['url'] }}"
-                    alt="{{ $heroImage['alt'] ?? $post->title }}"
-                    class="absolute inset-0 h-full w-full object-cover"
-                    x-data="{ imageFailed: false }"
-                    x-show="!imageFailed"
-                    x-init="$nextTick(() => { if ($el.complete && !$el.naturalWidth) imageFailed = true; })"
-                    x-on:error="imageFailed = true"
-                    x-on:load="imageFailed = false"
-                >
-            @else
-                <div class="absolute inset-0 bg-gradient-to-br from-slate-950 via-primary to-secondary" aria-hidden="true"></div>
-                <div class="absolute -right-12 top-1/2 flex h-72 w-72 -translate-y-1/2 items-center justify-center rounded-full border border-white/10 bg-white/5 text-[8rem] text-white/10 sm:right-10 sm:h-96 sm:w-96 sm:text-[11rem]" aria-hidden="true">
-                    <i class="fal fa-newspaper"></i>
-                </div>
-            @endif
-
-            <div class="absolute inset-0 bg-gradient-to-r from-slate-950/95 via-slate-950/55 to-slate-950/10" aria-hidden="true"></div>
-            <div class="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-slate-950/20" aria-hidden="true"></div>
-
-            <div
-                data-news-hero-actions
-                class="container absolute inset-x-0 top-0 z-20 mx-auto flex w-full items-start justify-between gap-2 px-3"
-                style="padding-top: 20px"
-            >
-                <a
-                    href="{{ route('news.index') }}"
-                    wire:navigate
-                    class="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-white/30 bg-slate-950/35 px-3 py-2 text-xs font-semibold text-white shadow-lg backdrop-blur-md transition hover:border-white/60 hover:bg-slate-950/55 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:text-sm"
-                >
-                    <i class="fal fa-arrow-left" aria-hidden="true"></i>
-                    Zurück zu News
-                </a>
-
-                <span
-                    data-news-category-placement="mobile"
-                    class="news-category-badge ml-auto inline-flex min-w-0 max-w-[48%] items-center gap-1.5 rounded-md px-2.5 py-2 text-[0.65rem] font-bold uppercase leading-none tracking-[0.06em] text-white shadow-lg sm:hidden"
-                    @if($category) style="background-color: {{ $category->color }};" @else style="background-color: #0c968e;" @endif
-                >
-                    @if($category?->icon)
-                        <i class="fal {{ $category->icon }} shrink-0" aria-hidden="true"></i>
-                    @endif
-                    <span class="truncate">{{ $category?->name ?? 'News' }}</span>
-                </span>
-            </div>
+    <article class="app-news-article">
+        <header class="app-news-reading app-news-article-head">
+            <a href="{{ $newsIndexHref }}" @unless(str_contains($newsIndexHref, '#')) wire:navigate @endunless class="app-news-article-back">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M19 12H5m7-7-7 7 7 7"/>
+                </svg>
+                Zurück zu News
+            </a>
 
             @if($isAdminPreview)
-                <div class="container absolute inset-x-0 top-16 z-20 mx-auto w-full px-3">
-                    <x-news.admin-preview-notice compact class="max-w-xl" />
-                </div>
+                <x-news.admin-preview-notice compact class="mt-2 mb-4" />
             @endif
 
-            <div class="container relative z-10 mx-auto flex min-h-[22rem] w-full flex-col items-start justify-end px-3 pb-8 pt-28 text-white sm:min-h-[27rem] sm:pb-12 lg:min-h-[31rem] lg:pb-14">
-                <span
-                    data-news-category-placement="desktop"
-                    class="news-category-badge hidden items-center gap-2 rounded-md px-3 py-1.5 text-[0.7rem] font-bold uppercase tracking-[0.08em] text-white shadow-lg sm:inline-flex sm:text-xs"
-                    @if($category) style="background-color: {{ $category->color }};" @else style="background-color: #0c968e;" @endif
-                >
-                    @if($category?->icon)
-                        <i class="fal {{ $category->icon }}" aria-hidden="true"></i>
-                    @endif
+            <div class="app-news-article-meta">
+                <span class="app-news-article-category">
                     {{ $category?->name ?? 'News' }}
                 </span>
 
                 @if($post->published_at)
-                    <time class="mt-4 text-sm font-medium text-white/90 sm:text-base" datetime="{{ $post->published_at->toDateString() }}">
+                    <time datetime="{{ $post->published_at->toDateString() }}">
                         {{ $post->published_at->translatedFormat('j. F Y') }}
                     </time>
                 @else
-                    <span class="mt-4 inline-flex rounded-full bg-amber-300 px-2.5 py-1 text-[0.65rem] font-bold uppercase tracking-wide text-amber-950">Entwurf</span>
+                    <span class="app-news-article-draft">Entwurf</span>
                 @endif
-
-                <h1 lang="de" class="news-detail-title mt-3 max-w-4xl text-balance text-3xl font-bold leading-[1.08] tracking-tight text-white sm:text-4xl lg:text-6xl">
-                    {{ strip_tags((string) $post->title) }}
-                </h1>
             </div>
+
+            <h1 lang="de" class="news-detail-title">
+                {{ $displayTitle }}
+            </h1>
+
+            @if($pagebuilderLeadHtml !== '')
+                <div class="app-news-article-lead" wire:ignore>
+                    {!! $pagebuilderLeadHtml !!}
+                </div>
+            @elseif(! $hasPagebuilderContent && $post->excerpt)
+                <p class="app-news-article-lead">{{ $post->excerpt }}</p>
+            @endif
         </header>
 
-        <section class="app-news-body bg-white">
-            @if($project && $pagebuilderHtml !== '')
+        @if($heroImage)
+            <figure
+                class="app-news-reading app-news-article-photo"
+                x-data="{ imageFailed: false }"
+                x-show="!imageFailed"
+                x-init="$nextTick(() => { if ($refs.hero.complete && !$refs.hero.naturalWidth) imageFailed = true; })"
+            >
+                <img
+                    x-ref="hero"
+                    src="{{ $heroImage['url'] }}"
+                    alt="{{ $heroImage['alt'] ?? $post->title }}"
+                    decoding="async"
+                    x-on:error="imageFailed = true"
+                    x-on:load="imageFailed = false"
+                >
+                @if(!empty($heroImage['caption']))
+                    <figcaption>{{ $heroImage['caption'] }}</figcaption>
+                @endif
+            </figure>
+        @endif
+
+        <section class="app-news-body">
+            @if($hasPagebuilderContent)
                 <div id="news-pagebuilder-{{ $project->id }}" class="news-pagebuilder-content w-full" wire:ignore>
                     @if($pagebuilderHasContainer)
                         {!! $pagebuilderHtml !!}
@@ -113,8 +98,8 @@
                     @endif
                 </div>
             @else
-                <div class="container mx-auto px-3">
-                    <div class="mx-auto w-full max-w-[920px] py-8 sm:py-10 lg:py-12">
+                <div class="app-news-reading">
+                    <div class="app-news-article-body-content">
                         <div @class([
                             'grid gap-8',
                             'md:grid-cols-2 md:items-start' => $hasSideLayout,
@@ -123,16 +108,8 @@
                                 <x-news.media :images="$secondaryImages" :title="$post->title" />
                             @endif
 
-                            <div class="min-w-0">
-                                @if($post->excerpt)
-                                    <p class="mb-7 text-lg font-medium leading-relaxed text-[var(--ink)] sm:text-xl">
-                                        {{ $post->excerpt }}
-                                    </p>
-                                @endif
-
-                                <div class="default-format-text blog-content app-prose w-full">
-                                    {!! \App\Support\BlogHtmlSanitizer::sanitize((string) $post->body) !!}
-                                </div>
+                            <div class="default-format-text blog-content app-prose w-full min-w-0">
+                                {!! \App\Support\BlogHtmlSanitizer::sanitize((string) $post->body) !!}
                             </div>
 
                             @if(count($secondaryImages) > 0 && $mediaAfterContent)
@@ -145,7 +122,7 @@
         </section>
 
         @if($relatedPosts->isNotEmpty())
-            <section class="app-news-related bg-white pb-10 sm:pb-14" aria-labelledby="related-news-heading">
+            <section class="app-news-related pb-10 sm:pb-14" aria-labelledby="related-news-heading">
                 <div class="container mx-auto w-full border-t border-slate-200 px-3 pt-7 sm:pt-8">
                     <div class="flex items-center justify-between gap-4">
                         <h2 id="related-news-heading" class="text-xs font-bold uppercase tracking-[0.1em] text-secondary sm:text-sm">

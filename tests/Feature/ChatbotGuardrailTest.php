@@ -41,6 +41,8 @@ class ChatbotGuardrailTest extends TestCase
         session()->forget([
             'milan.pending_navigation_target',
             'milan.model_history',
+            'milan.provider_failure',
+            'milan.last_request',
         ]);
 
         Schema::connection(self::CONNECTION)->create('settings', function (Blueprint $table): void {
@@ -75,6 +77,8 @@ class ChatbotGuardrailTest extends TestCase
         session()->forget([
             'milan.pending_navigation_target',
             'milan.model_history',
+            'milan.provider_failure',
+            'milan.last_request',
         ]);
         Cache::flush();
         DB::purge(self::CONNECTION);
@@ -332,6 +336,7 @@ class ChatbotGuardrailTest extends TestCase
         ]));
 
         $component = Livewire::test(Chatbot::class)
+            ->set('showChat', true)
             ->call('sendMessage', 'Zeig mir die Bewertungen.');
 
         $component->assertNoRedirect();
@@ -341,7 +346,8 @@ class ChatbotGuardrailTest extends TestCase
         );
 
         $component->call('sendMessage', 'Ja, gerne.')
-            ->assertRedirect(url('reviews'));
+            ->assertRedirect(url('reviews'))
+            ->assertSet('showChat', false);
 
         Http::assertSentCount(1);
         $component->assertSet('lastResponse.function_name', 'navigate');
@@ -385,11 +391,19 @@ class ChatbotGuardrailTest extends TestCase
             'function_trigger' => true,
         ]));
 
-        Livewire::test(Chatbot::class)
+        $component = Livewire::test(Chatbot::class)
+            ->set('showChat', true)
             ->call('sendMessage', 'Wie kann ich eine Bewertung starten?')
-            ->assertNoRedirect()
-            ->call('sendMessage', 'Ja, gerne.')
-            ->assertRedirect(url('/'));
+            ->assertNoRedirect();
+        $staleComponent = Livewire::test(Chatbot::class);
+
+        $component->call('sendMessage', 'Ja, gerne.', false, 'milan-confirm-rating-001')
+            ->assertRedirect(url('/'))
+            ->assertSet('showChat', false);
+
+        $staleComponent->call('sendMessage', 'Ja, gerne.', false, 'milan-confirm-rating-001')
+            ->assertRedirect(url('/'))
+            ->assertSet('showChat', false);
 
         Http::assertSentCount(1);
         $this->assertTrue(session()->get('milan.open_rating_form'));
@@ -615,6 +629,68 @@ class ChatbotGuardrailTest extends TestCase
 
         Http::assertSentCount(1);
         $component->assertSet('lastResponse.tags.0', 'Serverantwort');
+    }
+
+    public function test_provider_failure_can_retry_the_same_question_without_duplicate_messages(): void
+    {
+        $question = 'Wie funktioniert Regulierungs-CHECK?';
+        $originalRequest = 'milan-original-001';
+        $retryRequest = 'milan-retry-provider-002';
+        $answer = $this->allowedResponse('Regulierungs-CHECK zeigt Erfahrungen mit der Schadenregulierung.');
+
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://provider.example.test/chat/completions' => Http::sequence()
+                ->pushStatus(503)
+                ->pushStatus(503)
+                ->pushStatus(503)
+                ->push(['choices' => [['message' => ['content' => json_encode($answer)]]]]),
+        ]);
+
+        $component = Livewire::test(Chatbot::class)
+            ->call('sendMessage', $question, false, $originalRequest)
+            ->assertReturned('retryable-error');
+
+        $this->assertStringContainsString('derzeit nicht verfügbar', $this->lastAssistantMessage($component->get('chatHistory')));
+        $component->call('sendMessage', $question, false, $originalRequest)
+            ->assertReturned('retryable-error');
+        Http::assertSentCount(3);
+
+        $component->call('sendMessage', $question, true, $retryRequest)
+            ->assertReturned('handled');
+
+        Http::assertSentCount(4);
+        $this->assertSame([
+            ['role' => 'user', 'content' => $question],
+            ['role' => 'assistant', 'content' => MilanScopePolicy::answerForTopic('platform_overview')],
+        ], $component->get('chatHistory'));
+        $this->assertSame($component->get('chatHistory'), session()->get('milan.model_history'));
+    }
+
+    public function test_same_request_restores_server_response_on_transport_retry(): void
+    {
+        $question = 'Wie funktioniert Regulierungs-CHECK?';
+        $requestId = 'milan-transport-retry-001';
+
+        $this->fakeProvider($this->allowedResponse('Regulierungs-CHECK zeigt Erfahrungen mit der Schadenregulierung.'));
+
+        $staleComponent = Livewire::test(Chatbot::class);
+        $stalePanel = Livewire::test(Chatbot::class);
+        $original = Livewire::test(Chatbot::class)
+            ->call('sendMessage', $question, false, $requestId)
+            ->assertReturned('handled');
+
+        $stalePanel->assertSet('chatHistory', [])
+            ->set('showChat', true)
+            ->assertSet('chatHistory', $original->get('chatHistory'));
+
+        $staleComponent->assertSet('chatHistory', [])
+            ->call('sendMessage', $question, false, $requestId)
+            ->assertReturned('handled')
+            ->assertSet('chatHistory', $original->get('chatHistory'))
+            ->assertSet('lastResponse', $original->get('lastResponse'));
+
+        Http::assertSentCount(1);
     }
 
     private function putSetting(string $key, mixed $value): void

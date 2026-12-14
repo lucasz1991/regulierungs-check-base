@@ -18,6 +18,15 @@ class Chatbot extends Component
 
     private const MODEL_HISTORY_SESSION_KEY = 'milan.model_history';
 
+    private const PROVIDER_FAILURE_SESSION_KEY = 'milan.provider_failure';
+
+    private const LAST_REQUEST_SESSION_KEY = 'milan.last_request';
+
+    // Keep the existing Livewire session keys so active conversations survive the change.
+    private const DISPLAY_HISTORY_SESSION_KEY = 'lw4191167483';
+
+    private const LAST_RESPONSE_SESSION_KEY = 'lw3745915397';
+
     private const OPEN_RATING_FORM_SESSION_KEY = 'milan.open_rating_form';
 
     private const RATE_LIMIT_MAX_ATTEMPTS = 12;
@@ -30,10 +39,12 @@ class Chatbot extends Component
 
     private const RATE_LIMIT_LOCK_WAIT_SECONDS = 2;
 
-    #[Session]
+    private ?string $confirmedTarget = null;
+
+    #[Session(key: self::DISPLAY_HISTORY_SESSION_KEY)]
     public $chatHistory;
 
-    #[Session]
+    #[Session(key: self::LAST_RESPONSE_SESSION_KEY)]
     public $lastResponse;
 
     #[Session(key: 'showChat')]
@@ -58,22 +69,78 @@ class Chatbot extends Component
         $this->assistantName = $this->settingString($settings['assistant_name'] ?? null);
     }
 
-    public function sendMessage(string $message = ''): void
+    public function hydrate(): void
+    {
+        if (session()->has(self::LAST_REQUEST_SESSION_KEY)) {
+            // A newer response may have reached the session without reaching the browser.
+            $this->chatHistory = MilanScopePolicy::sanitizeHistory(session()->get(self::DISPLAY_HISTORY_SESSION_KEY));
+            $this->lastResponse = session()->get(self::LAST_RESPONSE_SESSION_KEY);
+        }
+    }
+
+    public function sendMessage(string $message = '', bool $retryProvider = false, ?string $requestId = null): string
     {
         $userMessage = trim($message);
 
         if ($userMessage === '') {
-            return;
+            return 'ignored';
         }
 
-        $this->isLoading = true;
+        $requestId = $requestId !== null && preg_match('/\A[A-Za-z0-9_-]{16,64}\z/', $requestId) === 1
+            ? $requestId
+            : null;
+        $fingerprint = $requestId !== null ? hash('sha256', (int) $retryProvider.'|'.$userMessage) : null;
+        $receipt = session()->get(self::LAST_REQUEST_SESSION_KEY);
+
+        if ($requestId !== null && ($receipt['id'] ?? null) === $requestId) {
+            if ($receipt['fingerprint'] !== $fingerprint) {
+                return 'ignored';
+            }
+
+            $this->isLoading = false;
+
+            if (($target = $this->validatedNavigationTarget($receipt['navigation_target'] ?? null)) !== null) {
+                $this->redirectToConfirmedTarget($target);
+            }
+
+            return $receipt['result'];
+        }
+
+        $this->confirmedTarget = null;
+        $result = $this->processMessage($userMessage, $retryProvider);
+
+        if ($result !== 'ignored') {
+            if ($requestId === null) {
+                session()->forget(self::LAST_REQUEST_SESSION_KEY);
+            } else {
+                session()->put(self::LAST_REQUEST_SESSION_KEY, [
+                    'id' => $requestId,
+                    'fingerprint' => $fingerprint,
+                    'result' => $result,
+                    'navigation_target' => $this->confirmedTarget,
+                ]);
+            }
+        }
+
+        return $result;
+    }
+
+    private function processMessage(string $userMessage, bool $retryProvider): string
+    {
         $this->chatHistory = MilanScopePolicy::sanitizeHistory($this->chatHistory);
+
+        if ($retryProvider && ! $this->removeProviderFailureForRetry($userMessage)) {
+            return 'ignored';
+        }
+
+        session()->forget(self::PROVIDER_FAILURE_SESSION_KEY);
+        $this->isLoading = true;
 
         if (mb_strlen($userMessage) > MilanScopePolicy::MAX_MESSAGE_LENGTH) {
             $this->removeOversizedDisplayMessage($userMessage);
             $this->appendLocalResponse($this->messageTooLongResponse(), recordInModelHistory: false);
 
-            return;
+            return 'handled';
         }
 
         $this->appendUserMessageIfMissing($userMessage);
@@ -83,7 +150,7 @@ class Chatbot extends Component
         if (! $this->settingIsEnabled($settings['status'] ?? false)) {
             $this->appendLocalResponse($this->unavailableResponse(), recordInModelHistory: false);
 
-            return;
+            return 'handled';
         }
 
         $trustedHistory = $this->trustedModelHistory();
@@ -93,7 +160,7 @@ class Chatbot extends Component
             $this->recordTrustedMessage('user', $userMessage);
             $this->confirmPendingNavigation($pendingTarget);
 
-            return;
+            return 'handled';
         }
 
         if ($pendingTarget !== null && MilanScopePolicy::isExplicitRejection($userMessage)) {
@@ -101,7 +168,7 @@ class Chatbot extends Component
             $this->recordTrustedMessage('user', $userMessage);
             $this->appendLocalResponse($this->navigationCancelledResponse());
 
-            return;
+            return 'handled';
         }
 
         if ($pendingTarget !== null) {
@@ -113,7 +180,7 @@ class Chatbot extends Component
         ) {
             $this->appendLocalResponse(MilanScopePolicy::restrictedResponse(), recordInModelHistory: false);
 
-            return;
+            return 'handled';
         }
 
         $cannedAnswer = MilanScopePolicy::cannedAnswer($userMessage);
@@ -122,7 +189,7 @@ class Chatbot extends Component
             $this->recordTrustedMessage('user', $userMessage);
             $this->appendLocalResponse($this->informationalResponse($cannedAnswer, 'Smalltalk'));
 
-            return;
+            return 'handled';
         }
 
         $apiUrl = $this->settingString($settings['api_url'] ?? null);
@@ -133,7 +200,7 @@ class Chatbot extends Component
             Log::error('Milan-Konfiguration ist unvollständig.');
             $this->appendLocalResponse($this->unavailableResponse());
 
-            return;
+            return 'handled';
         }
 
         $dailyLimitKey = $this->dailyRateLimitKey();
@@ -144,10 +211,12 @@ class Chatbot extends Component
         if ($quotaResponse !== null) {
             $this->appendLocalResponse($quotaResponse, recordInModelHistory: false);
 
-            return;
+            return 'handled';
         }
 
-        $this->recordTrustedMessage('user', $userMessage);
+        if (! $retryProvider) {
+            $this->recordTrustedMessage('user', $userMessage);
+        }
 
         Log::info('Milan-Anfrage empfangen.', [
             'message_length' => mb_strlen($userMessage),
@@ -197,7 +266,7 @@ class Chatbot extends Component
                 $decoded = $this->enforceModelResponse($decoded);
                 $this->appendLocalResponse($decoded);
 
-                return;
+                return 'handled';
             } catch (\Throwable $exception) {
                 Log::error('Fehler bei der Milan-API-Anfrage.', [
                     'exception' => $exception::class,
@@ -206,7 +275,10 @@ class Chatbot extends Component
             }
         }
 
-        $this->appendLocalResponse($this->unavailableResponse());
+        $this->appendLocalResponse($this->unavailableResponse(), recordInModelHistory: false);
+        session()->put(self::PROVIDER_FAILURE_SESSION_KEY, true);
+
+        return 'retryable-error';
     }
 
     protected function navigationTargets(bool $includeEmpty = false): array
@@ -260,7 +332,11 @@ class Chatbot extends Component
         $this->chatHistory = [];
         $this->lastResponse = null;
         $this->clearPendingNavigation();
-        session()->forget(self::MODEL_HISTORY_SESSION_KEY);
+        session()->forget([
+            self::MODEL_HISTORY_SESSION_KEY,
+            self::PROVIDER_FAILURE_SESSION_KEY,
+            self::LAST_REQUEST_SESSION_KEY,
+        ]);
     }
 
     public function render()
@@ -447,6 +523,26 @@ class Chatbot extends Component
         $this->isLoading = false;
     }
 
+    private function removeProviderFailureForRetry(string $message): bool
+    {
+        if (session()->get(self::PROVIDER_FAILURE_SESSION_KEY) !== true) {
+            return false;
+        }
+
+        $trustedHistory = $this->trustedModelHistory();
+        $trustedMessage = $trustedHistory[array_key_last($trustedHistory)] ?? null;
+        $userMessage = ['role' => 'user', 'content' => $message];
+        $failure = ['role' => 'assistant', 'content' => $this->unavailableResponse()['answer']];
+
+        if ($trustedMessage !== $userMessage || array_slice($this->chatHistory, -2) !== [$userMessage, $failure]) {
+            return false;
+        }
+
+        array_pop($this->chatHistory);
+
+        return true;
+    }
+
     private function removeOversizedDisplayMessage(string $message): void
     {
         if ($this->chatHistory === []) {
@@ -611,6 +707,13 @@ class Chatbot extends Component
             'call_to_action' => 'none',
             'tags' => ['Navigation'],
         ]);
+        $this->redirectToConfirmedTarget($target);
+    }
+
+    private function redirectToConfirmedTarget(string $target): void
+    {
+        $this->confirmedTarget = $target;
+        $this->showChat = false;
 
         if ($target === 'home') {
             $this->redirect('/', navigate: true);

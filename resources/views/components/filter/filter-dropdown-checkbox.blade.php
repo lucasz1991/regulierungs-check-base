@@ -12,7 +12,7 @@
         toggleAll() { this.selected = this.isAllSelected() ? [] : [...this.all]; },
         close() { this.open = false; }
     }"
-    @keydown.escape.stop="if (open) { close(); $refs.trigger.focus(); }"
+    @keydown.escape="if (open) { $event.stopPropagation(); close(); $refs.trigger.focus(); }"
     class="app-filter-dropdown relative w-full text-left"
 >
     <button type="button" x-ref="trigger" @click="open = !open" :aria-expanded="String(open)"

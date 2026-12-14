@@ -49,6 +49,13 @@ class NewsVisibilityLifecycleTest extends TestCase
             $table->timestamps();
         });
 
+        Schema::connection(self::CONNECTION)->create('news_categories', function (Blueprint $table): void {
+            $table->id();
+            $table->string('name');
+            $table->string('slug')->unique();
+            $table->unsignedSmallInteger('sort_order');
+        });
+
         Schema::connection(self::CONNECTION)->create('posts', function (Blueprint $table): void {
             $table->id();
             $table->string('type');

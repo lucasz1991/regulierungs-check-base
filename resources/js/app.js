@@ -252,6 +252,206 @@ function registerHomepageNavigation(Alpine) {
 if (window.Alpine) registerHomepageNavigation(window.Alpine);
 else document.addEventListener('alpine:init', () => registerHomepageNavigation(window.Alpine), { once: true });
 
+function registerMilanChat(Alpine) {
+    Alpine.data('milanChat', (wire) => ({
+        showChat: wire.entangle('showChat').live,
+        draft: '',
+        pending: null,
+        failure: null,
+        clearing: false,
+        clearFailed: false,
+        followThread: true,
+        viewportFrame: 0,
+
+        get history() {
+            return wire.chatHistory ?? [];
+        },
+
+        get optimisticQuestion() {
+            const attempt = this.pending ?? this.failure?.attempt;
+            if (attempt?.providerRetry || this.failure?.kind === 'provider') return '';
+            return attempt?.text ?? '';
+        },
+
+        init() {
+            this.onViewportChange = () => {
+                if (!this.$refs.panel?.open || this.viewportFrame) return;
+                this.viewportFrame = requestAnimationFrame(() => {
+                    this.viewportFrame = 0;
+                    this.updateViewport();
+                });
+            };
+            window.addEventListener('resize', this.onViewportChange);
+            window.visualViewport?.addEventListener('resize', this.onViewportChange);
+            window.visualViewport?.addEventListener('scroll', this.onViewportChange);
+            this.$watch('showChat', () => this.syncPanel());
+            this.$watch('history', () => this.scrollThread());
+            this.$watch('draft', () => this.$nextTick(() => this.resizeInput()));
+            this.$nextTick(() => this.syncPanel());
+        },
+
+        destroy() {
+            cancelAnimationFrame(this.viewportFrame);
+            window.removeEventListener('resize', this.onViewportChange);
+            window.visualViewport?.removeEventListener('resize', this.onViewportChange);
+            window.visualViewport?.removeEventListener('scroll', this.onViewportChange);
+        },
+
+        syncPanel() {
+            const panel = this.$refs.panel;
+            if (!panel?.isConnected || Boolean(this.showChat) === panel.open) return;
+
+            if (this.showChat) {
+                this.updateViewport();
+                panel.showModal();
+                this.$refs.title.focus({ preventScroll: true });
+                this.resizeInput();
+                this.scrollThread(true);
+            } else {
+                panel.close();
+                this.$refs.launcher.focus({ preventScroll: true });
+            }
+        },
+
+        closeBackdrop(event) {
+            const { left, right, top, bottom } = this.$refs.panel.getBoundingClientRect();
+            if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) {
+                this.showChat = false;
+            }
+        },
+
+        wrapFocus(event) {
+            const stops = Array.from(this.$refs.panel.querySelectorAll('button:not(:disabled), textarea:not(:disabled), [tabindex="0"]'))
+                .filter((element) => element.getClientRects().length);
+            const first = stops[0];
+            const last = stops.at(-1);
+            const active = document.activeElement;
+            if (event.shiftKey ? active === first || active === this.$refs.title : active === last) {
+                event.preventDefault();
+                (event.shiftKey ? last : first)?.focus();
+            }
+        },
+
+        updateViewport() {
+            const viewport = window.visualViewport;
+            const measured = viewport && Math.abs(viewport.scale - 1) < 0.02;
+            const height = measured ? viewport.height : window.innerHeight;
+            const bottom = measured ? Math.max(0, window.innerHeight - viewport.offsetTop - height) : 0;
+            const panel = this.$refs.panel;
+            panel.style.setProperty('--chat-viewport-height', `${Math.floor(height)}px`);
+            panel.style.setProperty('--chat-viewport-bottom', `${Math.ceil(bottom)}px`);
+            panel.style.setProperty('--chat-safe-bottom', bottom > 48 ? '0px' : 'env(safe-area-inset-bottom, 0px)');
+            panel.toggleAttribute('data-compact', height < 540);
+            this.resizeInput();
+        },
+
+        resizeInput() {
+            const input = this.$refs.input;
+            if (!input || !this.$refs.panel?.open) return;
+            input.style.height = 'auto';
+            input.style.height = `${input.scrollHeight + input.offsetHeight - input.clientHeight}px`;
+            this.scrollThread();
+        },
+
+        trackScroll() {
+            const thread = this.$refs.messages;
+            this.followThread = thread.scrollHeight - thread.scrollTop - thread.clientHeight < 48;
+        },
+
+        scrollThread(force = false) {
+            if (force) this.followThread = true;
+            this.$nextTick(() => {
+                const thread = this.$refs.messages;
+                if (this.followThread && thread?.isConnected && this.$refs.panel.open) {
+                    thread.scrollTop = thread.scrollHeight;
+                }
+            });
+        },
+
+        onInputEnter(event) {
+            if (event.shiftKey || event.isComposing || event.keyCode === 229) return;
+            event.preventDefault();
+            this.sendDraft();
+        },
+
+        sendDraft() {
+            const text = this.draft.trim();
+            if (!text || this.pending || this.clearing) return;
+            this.draft = '';
+            this.sendQuestion(text);
+        },
+
+        async sendQuestion(text, { providerRetry = false, requestId } = {}) {
+            if (this.pending || this.clearing) return;
+            requestId ??= Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('');
+            const attempt = { text, providerRetry, requestId };
+            this.pending = attempt;
+            this.failure = null;
+            this.clearFailed = false;
+            this.scrollThread(true);
+
+            const result = await this.callMilan('sendMessage', text, providerRetry, requestId);
+            if (result === 'retryable-error') this.failure = { kind: 'provider', attempt };
+            if (result === 'transport-error') this.failure = { kind: 'transport', attempt };
+            if (result === 'ignored') this.failure = { kind: 'stale', attempt };
+            this.pending = null;
+            this.scrollThread();
+        },
+
+        retryQuestion() {
+            const { kind, attempt } = this.failure;
+            this.$refs.title.focus({ preventScroll: true });
+            this.sendQuestion(attempt.text, kind === 'provider' ? { providerRetry: true } : attempt);
+        },
+
+        async clearConversation() {
+            if (this.pending || this.clearing) return;
+            this.clearing = true;
+            this.clearFailed = false;
+            const result = await this.callMilan('clearChat');
+            this.clearFailed = result === 'transport-error';
+            if (!this.clearFailed) this.failure = null;
+            this.clearing = false;
+            if (this.$refs.panel?.open) this.$refs.title.focus({ preventScroll: true });
+            this.scrollThread(true);
+        },
+
+        async callMilan(method, ...parameters) {
+            let removeCommitHook;
+            let removeRequestHook;
+            try {
+                const failure = new Promise((resolve) => {
+                    // This Livewire version leaves the action promise pending if transport fails.
+                    removeCommitHook = window.Livewire.hook('commit', ({ component, commit, fail }) => {
+                        if (component.id === wire.$id && commit.calls.some((call) => call.method === method)) {
+                            fail(() => resolve('transport-error'));
+                        }
+                    });
+                });
+                removeRequestHook = window.Livewire.hook('request', ({ payload, fail }) => {
+                    const { components } = JSON.parse(payload);
+                    const [commit] = components;
+                    if (components.length !== 1 || commit.calls.length !== 1 || commit.calls[0].method !== method) return;
+                    if (JSON.parse(commit.snapshot).memo.id !== wire.$id) return;
+                    fail(({ status, preventDefault }) => {
+                        if (status !== 419) preventDefault();
+                    });
+                });
+
+                return await Promise.race([wire[method](...parameters), failure]);
+            } catch {
+                return 'transport-error';
+            } finally {
+                removeCommitHook?.();
+                removeRequestHook?.();
+            }
+        },
+    }));
+}
+
+if (window.Alpine) registerMilanChat(window.Alpine);
+else document.addEventListener('alpine:init', () => registerMilanChat(window.Alpine), { once: true });
+
 function createHomepageCarousels(scope = document) {
 
   const EPSILON = 2;

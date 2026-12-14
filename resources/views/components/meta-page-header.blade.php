@@ -4,7 +4,7 @@
     @else 
         <meta name="robots" content="noindex, nofollow, noarchive">
     @endif
-    @if($metaTitle)
+    @if($metaTitle && !request()->routeIs('insurance.show-insurance', 'insurance.show-subtype'))
         <title>{{ $metaTitle }} | {{ config('app.name') }}</title>
     @endif
     @if($metaDescription)

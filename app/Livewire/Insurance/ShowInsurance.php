@@ -69,7 +69,12 @@ class ShowInsurance extends Component
         $this->refreshInsuranceSubTypes(true);
         $this->search ??= '';
         $this->pages = 1;
-        $this->sort = $this->sort ?: 'score_desc';
+        $this->sort = match ($this->sort) {
+            'ratings_desc' => 'date_desc',
+            'ratings_asc' => 'date_asc',
+            'score_desc', 'score_asc', 'date_desc', 'date_asc' => $this->sort,
+            default => 'score_desc',
+        };
         $this->minRatingCount = $this->minRatingCount ?: 1;
         $this->selectedAspect = $this->selectedAspect ?: 'allgemein';
         $this->syncSubTypeFilterState($this->selectedInsuranceSubTypefilter);
@@ -165,8 +170,8 @@ class ShowInsurance extends Component
     {
         return !empty($this->selectedInsuranceTypefilter)
             || !empty($this->selectedInsuranceSubTypefilter)
-            || !empty($this->search)
-            || isset($this->minAvgScore);
+            || (is_string($this->search) && trim($this->search) !== '')
+            || is_numeric($this->minAvgScore);
     }
 
     public function render()
@@ -174,10 +179,22 @@ class ShowInsurance extends Component
         $selectedInsuranceTypeIds = $this->selectedInsuranceTypeIds();
         $selectedInsuranceTypeSubtypeIds = $this->selectedInsuranceTypeSubtypeIds($selectedInsuranceTypeIds);
         $selectedInsuranceSubtypeIds = $this->selectedInsuranceSubtypeIds();
+        $search = is_string($this->search) ? trim($this->search) : '';
+        [$sortColumn, $sortDirection] = match ($this->sort) {
+            'score_asc' => ['rating_score', 'asc'],
+            'date_desc' => ['created_at', 'desc'],
+            'date_asc' => ['created_at', 'asc'],
+            default => ['rating_score', 'desc'],
+        };
 
         $claimRatings = $this->insurance->publishedClaimRatings()
-            ->when($this->search, function ($query) {
-                $query->where('name', 'like', '%' . $this->search . '%');
+            ->with(['insuranceSubtype', 'user'])
+            ->when($search !== '', function ($query) use ($search) {
+                $keyword = '%' . $search . '%';
+                $query->where(function ($reviewQuery) use ($keyword) {
+                    $reviewQuery->where('attachments->scorings->ai_overall_comment', 'like', $keyword)
+                        ->orWhereHas('insuranceSubtype', fn ($subtype) => $subtype->where('name', 'like', $keyword));
+                });
             })
             ->when(!empty($selectedInsuranceTypeIds), function ($query) use ($selectedInsuranceTypeIds, $selectedInsuranceTypeSubtypeIds) {
                 $query->where(function ($typeQuery) use ($selectedInsuranceTypeIds, $selectedInsuranceTypeSubtypeIds) {
@@ -191,11 +208,9 @@ class ShowInsurance extends Component
             ->when(!empty($selectedInsuranceSubtypeIds), function ($query) use ($selectedInsuranceSubtypeIds) {
                 $query->whereIn('insurance_subtype_id', $selectedInsuranceSubtypeIds);
             })
-            ->when($this->sort === 'score_desc', fn ($q) => $q->orderByDesc('rating_score'))
-            ->when($this->sort === 'score_asc', fn ($q) => $q->orderBy('rating_score'))
-            ->when($this->sort === 'date_desc', fn ($q) => $q->orderByDesc('created_at'))
-            ->when($this->sort === 'date_asc', fn ($q) => $q->orderBy('created_at'))
-            ->when($this->minAvgScore, fn ($q) => $q->where('rating_score', '>=', $this->minAvgScore))
+            ->when(is_numeric($this->minAvgScore), fn ($q) => $q->where('rating_score', '>=', $this->minAvgScore))
+            ->orderBy($sortColumn, $sortDirection)
+            ->orderBy('id', $sortDirection)
             ->paginate($this->perPage * $this->pages);
 
 

@@ -1,3 +1,1 @@
-<div class="app-content-placeholder" wire:loading.class="cursor-wait">
-
-</div>
+<x-legal-page title="Impressum" page="imprint" />

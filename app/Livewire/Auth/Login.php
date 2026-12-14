@@ -20,7 +20,7 @@ class Login extends Component
     public $remember = false;
 
     protected $rules = [
-        'email' => 'required|email|max:255|exists:users,email',
+        'email' => 'required|email|max:255',
         'password' => 'required|min:6|max:255',
     ];
 
@@ -28,7 +28,6 @@ class Login extends Component
         'email.required' => 'Bitte gib deine E-Mail-Adresse ein.',
         'email.email' => 'Bitte gib eine gültige E-Mail-Adresse ein.',
         'email.max' => 'Die E-Mail-Adresse darf maximal 255 Zeichen lang sein.',
-        'email.exists' => 'Diese E-Mail-Adresse ist nicht registriert.',
         'password.required' => 'Bitte gib dein Passwort ein.',
         'password.min' => 'Das Passwort muss mindestens 6 Zeichen lang sein.',
         'password.max' => 'Das Passwort darf maximal 255 Zeichen lang sein.',
@@ -40,7 +39,7 @@ class Login extends Component
 
         if (! Auth::attempt(['email' => $this->email, 'password' => $this->password, 'status' => true], $this->remember)) {
             throw ValidationException::withMessages([
-                'email' => 'Die eingegebene E-Mail-Adresse oder das Passwort ist falsch.',
+                'credentials' => 'Die eingegebene E-Mail-Adresse oder das Passwort ist falsch.',
             ]);
         }
 

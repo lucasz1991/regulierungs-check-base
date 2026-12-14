@@ -2,90 +2,87 @@
 
 namespace App\Livewire\Auth;
 
-use App\Actions\Fortify\ResetUserPassword; // Importiere Fortify's ResetUserPassword Aktion
-use Livewire\Component;
 use App\Models\User;
+use Illuminate\Contracts\Auth\StatefulGuard;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Password;
-use Illuminate\Validation\ValidationException;
-use App\Notifications\CustomResetPasswordNotification;
+use Laravel\Fortify\Actions\CompletePasswordReset;
+use Laravel\Fortify\Contracts\ResetsUserPasswords;
+use Livewire\Attributes\Locked;
+use Livewire\Component;
 
 class ResetPassword extends Component
 {
-    public $token;
-    public $email;
-    public $password;
-    public $password_confirmation;
+    #[Locked]
+    public string $token = '';
 
-    public function mount($token)
+    #[Locked]
+    public string $email = '';
+
+    public $password = '';
+
+    public $password_confirmation = '';
+
+    public function mount(string $token): void
     {
-        $this->token = $token;
-        $this->email = request()->query('email'); // E-Mail aus der URL abrufen
-        
-        // Token validieren, indem wir den entsprechenden Fortify-Mechanismus verwenden
-        $this->validateToken();
-    }
+        $email = request()->query('email');
+        $user = is_string($email) ? User::query()->where('email', $email)->first() : null;
 
-    private function validateToken()
-    {
-          // Überprüfen, ob der Reset-Link und Token korrekt sind
-          $user = \App\Models\User::where('email', $this->email)->first();
+        if ($user === null || ! Password::broker(config('fortify.passwords'))->tokenExists($user, $token)) {
+            $this->redirectToLinkRequest();
 
-          if (!$user || !Password::getRepository()->exists($user, $this->token)) {
-              session()->flash('error', 'Der Link zum Zurücksetzen des Passworts ist ungültig oder abgelaufen.');
-              return redirect()->route('password.request');
-          }
-    }
-
-    public function resetPassword()
-    {
-        // Eingaben validieren
-        $this->validate([
-            'email' => 'required|email',
-            'password' => [
-                    'required',
-                    'min:10', 
-                    'regex:/[A-Z]/',
-                    'regex:/[\W]/', 
-                    'confirmed'
-                ],
-        ], [
-            'email.required' => 'Bitte gib deine E-Mail-Adresse ein.',
-            'email.email' => 'Bitte gib eine gültige E-Mail-Adresse ein.',
-            'password.required' => 'Das Passwort ist erforderlich.',
-            'password.min' => 'Das Passwort muss mindestens 10 Zeichen lang sein.',
-            'password.regex' => 'Das Passwort muss mindestens einen Großbuchstaben und ein Sonderzeichen enthalten.',
-            'password.confirmed' => 'Die Passwort-Bestätigung stimmt nicht überein.',
-        ]);
-    
-        // Benutzer abfragen
-        $user = User::where('email', $this->email)->first();
-    
-        if (!$user) {
-            session()->flash('error', 'Kein Benutzer mit dieser E-Mail-Adresse gefunden.');
             return;
         }
-    
-        try {
-            // Passwort mit Fortify's Logik zurücksetzen
-            app(ResetUserPassword::class)->reset(
-                $user, // Benutzer
-                [
-                    'password' => $this->password, // Neues Passwort
-                    'password_confirmation' => $this->password_confirmation, // Passwortbestätigung
-                ]
-            );
-    
-            session()->flash('status', 'Dein Passwort wurde erfolgreich zurückgesetzt!');
-            return redirect()->route('login'); // Weiterleitung zur Login-Seite
-    
-        } catch (\Exception $e) {
-            // Fehlerbehandlung, falls das Zurücksetzen des Passworts fehlschlägt
-            session()->flash('error', 'Es gab ein Problem beim Zurücksetzen des Passworts. Bitte versuche es erneut.');
+
+        $this->email = $user->email;
+        $this->token = $token;
+    }
+
+    public function resetPassword(): void
+    {
+        $credentials = $this->validate([
+            'password' => ['required', 'string', 'min:10', 'regex:/[A-Z]/', 'regex:/\W/'],
+            'password_confirmation' => ['required', 'string', 'same:password'],
+        ], [
+            'password.required' => 'Bitte gib dein neues Passwort ein.',
+            'password.min' => 'Das Passwort muss mindestens 10 Zeichen lang sein.',
+            'password.regex' => 'Das Passwort muss mindestens einen Großbuchstaben und ein Sonderzeichen enthalten.',
+            'password_confirmation.required' => 'Bitte bestätige dein Passwort.',
+            'password_confirmation.same' => 'Die Passwörter stimmen nicht überein.',
+        ]) + ['email' => $this->email, 'token' => $this->token];
+
+        $status = DB::transaction(function () use ($credentials): string {
+            // Serialize token issuance and reset for this account until the broker consumes the token.
+            $user = User::query()->where('email', $this->email)->lockForUpdate()->first();
+
+            if ($user === null) {
+                return Password::INVALID_USER;
+            }
+
+            return Password::broker(config('fortify.passwords'))->reset($credentials, static function (User $user) use ($credentials): void {
+                app(ResetsUserPasswords::class)->reset($user, $credentials);
+                app(CompletePasswordReset::class)(app(StatefulGuard::class), $user);
+            });
+        });
+
+        if ($status !== Password::PASSWORD_RESET) {
+            $this->redirectToLinkRequest();
+
+            return;
         }
+
+        session()->flash('status', 'Dein Passwort wurde erfolgreich zurückgesetzt!');
+        $this->redirectRoute('login');
+    }
+
+    private function redirectToLinkRequest(): void
+    {
+        session()->flash('password-reset-link-error', 'Der Link zum Zurücksetzen des Passworts ist ungültig oder abgelaufen.');
+        $this->redirectRoute('password.request');
     }
 
     public function render()
     {
-        return view('livewire.auth.reset-password')->layout("layouts.app");
+        return view('livewire.auth.reset-password')->layout('layouts.app');
     }
 }

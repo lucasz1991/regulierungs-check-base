@@ -2,43 +2,71 @@
 
 namespace App\Livewire\Auth;
 
+use App\Models\User;
+use Closure;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Password;
-use App\Notifications\CustomResetPasswordNotification;
-
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 use Livewire\Component;
+use Throwable;
 
 class RequestPasswordResetLink extends Component
 {
     public $email;
 
-    public function sendResetLink()
+    public function sendResetLink(): void
     {
-        $this->validate([
-            'email' => 'required|email',
+        $validated = $this->validate([
+            'email' => ['required', 'string', 'email', 'max:255'],
+        ], [
+            'email.required' => 'Bitte gib deine E-Mail-Adresse ein.',
+            'email.email' => 'Bitte gib eine gültige E-Mail-Adresse ein.',
         ]);
 
-        // Benutzer finden
-        $user = \App\Models\User::where('email', $this->email)->first();
+        session()->forget('password-reset-link-error');
+        session()->flash('password-reset-status', 'Wenn ein Konto zu dieser E-Mail-Adresse existiert, erhältst du einen Link zum Zurücksetzen deines Passworts.');
 
-        if ($user) {
-            // Benachrichtigung senden
-            $token = Password::getRepository()->create($user);
-            $user->notify(new CustomResetPasswordNotification( $user, $this->generateResetToken($user)));
-            session()->flash('success', __('Ein Link zum Zurücksetzen deines Passworts wurde gesendet.'));
-        } else {
-            session()->flash('error', __('Wir konnten keinen Benutzer mit dieser E-Mail-Adresse finden.'));
+        $email = $validated['email'];
+        $secret = (string) config('app.key');
+        $network = hash_hmac('sha256', (string) request()->ip(), $secret);
+        $identity = hash_hmac('sha256', Str::lower($email), $secret);
+
+        if (RateLimiter::hit('password-reset-request:network:'.$network, 600) > 12
+            || RateLimiter::hit('password-reset-request:identity:'.$identity, 900) > 3) {
+            return;
         }
-    }
 
-    // Methode zum Generieren des Tokens
-    protected function generateResetToken($user)
-    {
-        // Token generieren
-        return Password::createToken($user);
+        $deliver = DB::transaction(function () use ($email): ?Closure {
+            $user = User::query()->where('email', $email)->lockForUpdate()->first();
+
+            if ($user === null) {
+                return null;
+            }
+
+            $sendNotification = null;
+
+            Password::broker(config('fortify.passwords'))->sendResetLink(
+                ['email' => $user->email],
+                static function (User $recipient, string $token) use (&$sendNotification): void {
+                    // Send after the broker token is committed and the account lock is released.
+                    $sendNotification = static fn () => $recipient->sendPasswordResetNotification($token);
+                },
+            );
+
+            return $sendNotification;
+        });
+
+        try {
+            $deliver?->__invoke();
+        } catch (Throwable $exception) {
+            Log::warning('Password reset notification could not be sent.', ['error_type' => $exception::class]);
+        }
     }
 
     public function render()
     {
-        return view('livewire.auth.request-password-reset-link')->layout("layouts/app");
+        return view('livewire.auth.request-password-reset-link')->layout('layouts.app');
     }
 }

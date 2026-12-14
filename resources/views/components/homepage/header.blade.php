@@ -124,7 +124,7 @@
    </a>
    @endif
    @if(\App\Models\Setting::enabled('webcontent', 'news_enabled', false) || app(\App\Support\NewsPreviewAccess::class)->isActive(request()))
-   <a @click="closeMenu(false)" href="{{ route('news.index') }}" wire:navigate="" @if(request()->routeIs('news.index')) aria-current="page" @endif>
+   <a @click="closeMenu(false)" href="{{ route('news.index') }}" wire:navigate="" @if(request()->routeIs('news.index')) aria-current="page" @elseif(request()->routeIs('news.show')) aria-current="location" @endif>
     <svg aria-hidden="true" class="nav-icon" fill="none" focusable="false" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewbox="0 0 24 24">
      <path d="M4 5h13a3 3 0 0 1 3 3v11H7a3 3 0 0 1-3-3V5Z">
      </path>

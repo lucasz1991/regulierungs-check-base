@@ -1,5 +1,6 @@
-<div class="app-page app-review-detail">
+<div class="app-page app-review-detail !pt-4 sm:!pt-6">
     @section('title', 'Bewertung im Detail')
+    @section('customPageHeader', 'true')
 
     @php
         $insurance = $claimRating->insurance;
@@ -22,147 +23,165 @@
         $variableScore = data_get($scorings, 'variable_questions');
         $questions = data_get($scorings, 'questions') ?? [];
         $tags = $claimRating->tags();
+        $regulationDetailsLabel = is_array($regulationDetails) ? implode(', ', $regulationDetails) : $regulationDetails;
         $factRows = [
-            ['Versicherungsart', 'fa-shield-check', $claimRating->insuranceSubtype->name ?? 'Keine Angabe'],
-            ['Regulierungsart', 'fa-file-invoice', $regulationTypeLabel],
-            ['Abgeschlossen', 'fa-check-circle', $isClosed === null ? '–' : ($isClosed ? 'Ja' : 'Nein')],
-            ['Jahr', 'fa-calendar-alt', $year],
-            ['Dauer', 'fa-clock', $duration === null ? '–' : $duration . ($duration === 1 ? ' Tag' : ' Tage')],
+            'Versicherungsart' => $claimRating->insuranceSubtype->name ?? 'Keine Angabe',
+            'Regulierung' => $regulationTypeLabel,
+            'Dauer' => $duration === null ? '–' : $duration . ($duration === 1 ? ' Tag' : ' Tage'),
+            'Abgeschlossen' => $isClosed === null ? '–' : ($isClosed ? 'Ja' : 'Nein'),
+            'Jahr' => $year,
         ];
+        if (filled($regulationDetailsLabel)) {
+            $factRows['Details'] = $regulationDetailsLabel;
+        }
         $scoreRows = [
             ['Dauer', 'fa-clock', 'regulation_speed'],
             ['Kundenservice', 'fa-headset', 'customer_service'],
             ['Fairness', 'fa-balance-scale', 'fairness'],
             ['Transparenz', 'fa-eye', 'transparency'],
         ];
+        $reportClass = 'inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 text-sm font-medium text-[var(--ink)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)] motion-reduce:transition-none';
     @endphp
 
-    <div class="app-shell space-y-8 md:space-y-10">
-        <section aria-labelledby="review-provider" class="rounded-3xl border border-[var(--line)] bg-[var(--surface)]">
-            <div class="grid min-w-0 gap-5 p-5 sm:p-7 md:grid-cols-2 md:items-center md:gap-8">
-                <div class="min-w-0">
-                    <p class="mb-1 text-xs font-semibold uppercase tracking-wider text-[var(--accent)]">Versicherung</p>
-                    <h2 id="review-provider" class="break-words text-2xl font-semibold leading-tight tracking-tight text-[var(--ink)] sm:text-3xl">
-                        {{ $insurance?->name ?? 'Keine Angabe' }}
-                    </h2>
-                    @if ($insurance)
-                        <div class="mt-2">
-                            <x-insurance.insurance-name-button :insurance="$insurance" />
-                        </div>
-                    @endif
-                </div>
+    <div class="app-shell space-y-6 sm:space-y-8">
+        <header class="space-y-1">
+            <a href="{{ route('reviews') }}"
+                class="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-[var(--accent)] hover:underline"
+                x-data
+                @click="
+                    const referrer = document.referrer ? new URL(document.referrer) : null;
+                    if ($event.button === 0 && !$event.ctrlKey && !$event.metaKey && !$event.shiftKey && !$event.altKey
+                        && referrer?.origin === window.location.origin && history.length > 1
+                        && (/^\/(?:insurance|insurancetype)\//.test(referrer.pathname) || referrer.pathname === new URL($el.href).pathname)) {
+                        $event.preventDefault();
+                        history.back();
+                    }
+                ">
+                <i class="fal fa-arrow-left" aria-hidden="true"></i>
+                Zurück zu Bewertungen
+            </a>
+            <h1 class="app-page-title !text-[clamp(1.75rem,7.15vw,2.7rem)] !font-bold !leading-tight">Bewertung im Detail</h1>
+        </header>
 
-                <div class="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--line)] pt-4 md:justify-end md:border-0 md:pt-0">
-                    <div class="min-w-0 space-y-1 break-words">
-                        <x-user.public-info :user="$claimRating->user" context="ratings" />
-                        <time datetime="{{ $claimRating->created_at->toDateString() }}" class="block pl-10 text-xs text-[var(--muted)]">
+        <section aria-labelledby="review-provider">
+            <div class="mb-3 flex items-start justify-between gap-3 sm:mb-4 sm:gap-6">
+                <div class="min-w-0">
+                    <div class="flex min-w-0 flex-wrap items-center gap-x-4">
+                        <h2 id="review-provider" class="min-w-0 break-words !text-[clamp(1.3rem,5.5vw,1.8rem)] font-semibold tracking-tight">
+                            @if ($insurance)
+                                <a href="{{ route('insurance.show-insurance', $insurance->slug) }}"
+                                    @class([
+                                        'inline-flex min-h-11 items-center hover:text-[var(--accent)] hover:underline',
+                                        'md:hidden' => $insurance->logo,
+                                    ])>{{ $insurance->name }}</a>
+                                @if ($insurance->logo)
+                                    <span class="hidden md:inline">{{ $insurance->name }}</span>
+                                @endif
+                            @else
+                                Keine Angabe
+                            @endif
+                        </h2>
+                        @if ($insurance?->logo)
+                            <div class="hidden md:block">
+                                <x-insurance.insurance-name-button :insurance="$insurance" />
+                            </div>
+                        @endif
+                    </div>
+                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                        <div class="min-w-0 [overflow-wrap:anywhere] [&_img]:shrink-0">
+                            <x-user.public-info :user="$claimRating->user" context="ratings" />
+                        </div>
+                        <time datetime="{{ $claimRating->created_at->toDateString() }}" class="text-xs tabular-nums text-[var(--muted)]">
                             {{ $claimRating->created_at->format('d.m.Y') }}
                         </time>
                     </div>
-                    <div class="shrink-0">
-                        @php
-                            $reportClass = 'inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full border border-[var(--line)] px-3 text-sm font-medium text-[var(--muted)] transition-colors hover:bg-[var(--surface-soft)] hover:text-[var(--accent)]';
-                        @endphp
-                        @auth
-                            <livewire:claim-ratings.report-claim-rating-form :claimRatingId="$claimRating->id" />
-                            <button type="button" wire:click="$dispatch('showReportClaimForm')" aria-label="Bewertung melden" class="{{ $reportClass }}">
-                                <i class="fal fa-flag" aria-hidden="true"></i>
-                                <span>Melden</span>
-                            </button>
-                        @else
-                            <a href="{{ route('login') }}" aria-label="Bewertung melden" class="{{ $reportClass }}">
-                                <i class="fal fa-flag" aria-hidden="true"></i>
-                                <span>Melden</span>
-                            </a>
-                        @endauth
-                    </div>
+                </div>
+                <div class="shrink-0">
+                    @auth
+                        <livewire:claim-ratings.report-claim-rating-form :claimRatingId="$claimRating->id" />
+                        <button type="button" wire:click="$dispatch('showReportClaimForm')" aria-label="Bewertung melden" class="{{ $reportClass }}">
+                            <i class="fal fa-flag" aria-hidden="true"></i>
+                            <span>Melden</span>
+                        </button>
+                    @else
+                        <a href="{{ route('login') }}" aria-label="Bewertung melden" class="{{ $reportClass }}">
+                            <i class="fal fa-flag" aria-hidden="true"></i>
+                            <span>Melden</span>
+                        </a>
+                    @endauth
                 </div>
             </div>
 
-            <dl class="grid grid-cols-2 gap-px border-t border-[var(--line)] bg-[var(--line)] lg:grid-cols-5">
-                @foreach ($factRows as [$label, $icon, $value])
-                    <div class="min-w-0 bg-[var(--surface-soft)] px-5 py-4 last:col-span-full sm:px-7 lg:last:col-span-1">
-                        <dt class="mb-1 flex items-baseline gap-2 break-words text-xs font-medium text-[var(--muted)]">
-                            <i class="fal {{ $icon }} shrink-0 text-[var(--accent)]" aria-hidden="true"></i>
-                            <span class="min-w-0">{{ $label }}</span>
-                        </dt>
-                        <dd class="break-words text-sm font-semibold text-[var(--ink)]">{{ $value }}</dd>
+            <dl class="divide-y divide-[var(--line)] rounded-2xl bg-[var(--surface-soft)] px-4 sm:px-6 lg:divide-y-0 lg:grid lg:grid-cols-5 lg:gap-x-5">
+                @foreach ($factRows as $label => $value)
+                    <div @class([
+                        'grid min-w-0 grid-cols-2 items-baseline gap-x-3 py-2.5 text-sm lg:block lg:py-4',
+                        'lg:col-span-full lg:border-t lg:border-[var(--line)]' => $label === 'Details',
+                    ])>
+                        <dt class="min-w-0 break-words font-medium text-[var(--muted)] lg:mb-1">{{ $label }}</dt>
+                        <dd class="min-w-0 break-words font-semibold text-[var(--ink)]">{{ $value }}</dd>
                     </div>
                 @endforeach
             </dl>
-            <dl class="px-5 py-4 sm:flex sm:items-baseline sm:gap-4 sm:px-7">
-                <dt class="mb-1 shrink-0 text-xs font-medium text-[var(--muted)] sm:mb-0">Details</dt>
-                <dd class="min-w-0 break-words text-sm leading-relaxed text-[var(--ink)]">
-                    {{ is_array($regulationDetails) ? implode(', ', $regulationDetails) ?: '–' : ($regulationDetails ?? '–') }}
-                </dd>
-            </dl>
         </section>
 
-        <section aria-labelledby="review-analysis" class="space-y-4">
-            <h2 id="review-analysis" class="text-2xl font-semibold tracking-tight text-[var(--ink)] md:text-3xl">Auswertung</h2>
+        <div class="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(17rem,0.55fr)] lg:gap-10">
+            <section aria-labelledby="review-summary" class="min-w-0">
+                <h2 id="review-summary" class="mb-2 !text-[clamp(1.25rem,5vw,1.625rem)] font-semibold tracking-tight">Zusammenfassung</h2>
+                <p class="max-w-[65ch] whitespace-pre-line break-words text-base leading-relaxed text-[var(--ink)]">{{ trim($claimRating->comment()) ?: 'Kein Kommentar vorhanden.' }}</p>
+                @if ($tags->isNotEmpty())
+                    <div class="mt-4 flex flex-wrap gap-2">
+                        @foreach ($tags as $tag)
+                            <x-profile.claim-rating.claim-rating-tag-badge :tag="$tag" />
+                        @endforeach
+                    </div>
+                @endif
+            </section>
 
-            <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,0.52fr)]">
-                <div class="min-w-0 rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-5 sm:p-7">
-                    <h3 class="mb-3 flex items-center gap-2 text-lg font-semibold text-[var(--ink)]">
-                        <i class="fal fa-comment-alt text-[var(--accent)]" aria-hidden="true"></i>
-                        Zusammenfassung
-                    </h3>
-                    <p class="max-w-[65ch] whitespace-pre-line break-words text-sm leading-relaxed text-[var(--ink)] sm:text-base">
-                        {{ $claimRating->comment() ?: 'Kein Kommentar vorhanden.' }}
-                    </p>
-                    @if ($tags->isNotEmpty())
-                        <div class="mt-5 flex flex-wrap gap-2 border-t border-[var(--line)] pt-4">
-                            @foreach ($tags as $tag)
-                                <x-profile.claim-rating.claim-rating-tag-badge :tag="$tag" />
-                            @endforeach
+            <section aria-labelledby="review-score"
+                class="min-w-0 border-t border-[var(--line)] pt-4 lg:self-start lg:rounded-2xl lg:border lg:bg-[var(--surface)] lg:p-5">
+                <div class="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-[var(--line)] pb-3">
+                    <h2 id="review-score" class="!text-xl font-semibold tracking-tight">Gesamtbewertung</h2>
+
+                    @if (is_numeric($overallScore))
+                        <div class="flex items-center gap-2">
+                            <div aria-hidden="true">
+                                <x-insurance.insurance-rating-stars-review-overview :score="$overallScore" />
+                            </div>
+                            <span class="whitespace-nowrap text-sm font-semibold tabular-nums text-[var(--ink)]">
+                                {{ number_format($overallScore * 5, 1, ',', '') }} / 5
+                            </span>
                         </div>
+                    @else
+                        <span class="text-sm text-[var(--muted)]">–</span>
                     @endif
                 </div>
 
-                <div class="min-w-0 rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-5 sm:p-7">
-                    <div class="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-[var(--line)] pb-4">
-                        <h3 class="text-lg font-semibold text-[var(--ink)]">Gesamtbewertung</h3>
-
-                        @if (is_numeric($overallScore))
-                            <div class="flex items-center gap-2">
-                                <div aria-hidden="true">
-                                    <x-insurance.insurance-rating-stars-review-overview :score="$overallScore" />
-                                </div>
-                                <span class="whitespace-nowrap text-sm font-semibold tabular-nums text-[var(--ink)]">
-                                    {{ number_format($overallScore * 5, 1, ',', '') }} / 5
-                                </span>
-                            </div>
-                        @else
-                            <span class="text-sm text-[var(--muted)]">–</span>
-                        @endif
-                    </div>
-
-                    <dl class="divide-y divide-[var(--line)] text-sm">
-                        @foreach ($scoreRows as [$label, $icon, $key])
-                            @php
-                                $score = data_get($scorings, $key);
-                            @endphp
-                            <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2 first:pt-0 last:pb-0">
-                                <dt class="flex items-center gap-2 text-[var(--ink)]">
-                                    <i class="fal {{ $icon }} w-4 text-[var(--muted)]" aria-hidden="true"></i>
-                                    {{ $label }}
-                                </dt>
-                                <dd>
-                                    @if (is_numeric($score))
-                                        <span class="sr-only">{{ number_format($score * 5, 1, ',', '') }} von 5</span>
-                                        <div aria-hidden="true">
-                                            <x-insurance.insurance-rating-stars-review-overview :score="$score" />
-                                        </div>
-                                    @else
-                                        <span class="text-[var(--muted)]">–</span>
-                                    @endif
-                                </dd>
-                            </div>
-                        @endforeach
-                    </dl>
-                </div>
-            </div>
-        </section>
+                <dl class="divide-y divide-[var(--line)] text-sm">
+                    @foreach ($scoreRows as [$label, $icon, $key])
+                        @php
+                            $score = data_get($scorings, $key);
+                        @endphp
+                        <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2 first:pt-0 last:pb-0">
+                            <dt class="flex items-center gap-2 text-[var(--ink)]">
+                                <i class="fal {{ $icon }} w-4 text-[var(--muted)]" aria-hidden="true"></i>
+                                {{ $label }}
+                            </dt>
+                            <dd>
+                                @if (is_numeric($score))
+                                    <span class="sr-only">{{ number_format($score * 5, 1, ',', '') }} von 5</span>
+                                    <div aria-hidden="true">
+                                        <x-insurance.insurance-rating-stars-review-overview :score="$score" />
+                                    </div>
+                                @else
+                                    <span class="text-[var(--muted)]">–</span>
+                                @endif
+                            </dd>
+                        </div>
+                    @endforeach
+                </dl>
+            </section>
+        </div>
 
         <section aria-labelledby="review-questions" class="rounded-3xl border border-[var(--line)] bg-[var(--surface)]">
             <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-7">

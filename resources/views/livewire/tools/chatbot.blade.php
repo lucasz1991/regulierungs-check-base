@@ -1,263 +1,136 @@
-<div
-    x-data="{
-        showChat: @entangle('showChat').live ?? false,
-        messagefront: '',
-        isLoading: @entangle('isLoading'),
-        chatHistory: @entangle('chatHistory'),
-
-        sendMessage() {
-            const userMessage = this.messagefront.trim();
-
-            if (userMessage === '') return;
-
-            this.chatHistory.push({ role: 'user', content: userMessage });
-            this.isLoading = true;
-            this.messagefront = '';
-
-            $wire.sendMessage(userMessage);
-        },
-
-        lockBody() {
-            // nur auf mobile/overlay sinnvoll
-            this.__scrollY = window.scrollY || 0;
-            document.documentElement.classList.add('overflow-hidden');
-            document.body.classList.add('overflow-hidden');
-            document.body.style.position = 'fixed';
-            document.body.style.top = `-${this.__scrollY}px`;
-            document.body.style.left = '0';
-            document.body.style.right = '0';
-            document.body.style.width = '100%';
-        },
-
-        unlockBody() {
-            document.documentElement.classList.remove('overflow-hidden');
-            document.body.classList.remove('overflow-hidden');
-            document.body.style.position = '';
-            document.body.style.top = '';
-            document.body.style.left = '';
-            document.body.style.right = '';
-            document.body.style.width = '';
-            window.scrollTo(0, this.__scrollY || 0);
-        },
-    }"
-    x-init="
-        $watch('showChat', (v) => {
-            if (v) lockBody();
-            else unlockBody();
-        });
-    "
-    class="chat-container"
->
+<div class="chat-container" @if($status) x-data="milanChat($wire)" @endif>
     @if($status)
         <div class="rc-chat">
-            {{-- Floating launcher --}}
             <button
                 type="button"
-                x-show="!showChat"
-                x-cloak
-                x-on:click="showChat = true"
-                :class="{ 'bounce-in-right': !showChat }"
+                x-ref="launcher"
+                @click="showChat = true"
                 class="rc-chat-launcher"
                 aria-label="Chat mit {{ $assistantName }} öffnen"
+                aria-haspopup="dialog"
+                aria-controls="rc-chat-dialog"
+                :aria-expanded="String(Boolean(showChat))"
             >
-                <img
-                    class="rc-chat-launcher-avatar rc-chat-launcher-avatar-light"
-                    src="{{ asset('site-images/milan-avatar.svg') }}"
-                    width="40"
-                    height="40"
-                    alt=""
-                    aria-hidden="true"
-                >
-                <img
-                    class="rc-chat-launcher-avatar rc-chat-launcher-avatar-dark"
-                    src="{{ asset('site-images/milan-avatar-dunkel.svg') }}"
-                    width="40"
-                    height="40"
-                    alt=""
-                    aria-hidden="true"
-                >
-                <span class="rc-chat-launcher-text">
-                    <span>Fragen?</span>
-                    <span>{{ $assistantName }} hilft</span>
+                <span class="rc-chat-launcher-mark" aria-hidden="true">
+                    <img class="rc-chat-avatar-light" src="{{ asset('site-images/milan-avatar.svg') }}" width="40" height="40" alt="">
+                    <img class="rc-chat-avatar-dark" src="{{ asset('site-images/milan-avatar-dunkel.svg') }}" width="40" height="40" alt="">
                 </span>
+                <span>{{ $assistantName }} fragen</span>
             </button>
 
-            {{-- Overlay --}}
-            <div
-                x-show="showChat"
-                x-cloak
-                x-transition.opacity
-                class="rc-chat-backdrop fixed inset-0 z-40"
-                @click="showChat = false"
-            ></div>
-
-            {{-- Container --}}
-            <div
-                x-show="showChat"
-                x-cloak
+            <dialog
+                wire:ignore.self
+                id="rc-chat-dialog"
+                x-ref="panel"
+                @cancel.prevent="showChat = false"
+                @click.self="closeBackdrop($event)"
+                @keydown.tab="wrapFocus($event)"
+                class="rc-chat-panel"
                 :class="{ 'is-open': showChat }"
-                x-transition:enter="transition ease-out duration-250 transform"
-                x-transition:enter-start="translate-y-3 opacity-0"
-                x-transition:enter-end="translate-y-0 opacity-100"
-                x-transition:leave="transition ease-in duration-180 transform"
-                x-transition:leave-start="translate-y-0 opacity-100"
-                x-transition:leave-end="translate-y-2 opacity-0"
-                x-trap.inert="showChat"
-                class="rc-chat-panel fixed z-50 bottom-4 right-0 md:right-4 mx-[3vw] md:mx-0 w-[720px] max-w-[94vw]"
-                role="dialog"
+                aria-labelledby="rc-chat-title"
                 aria-modal="true"
-                aria-label="Chat mit {{ $assistantName }}"
-                @click.away="showChat = false"
             >
-                {{-- Header --}}
-                <div class="rc-chat-header p-3 md:p-5">
-                    <div class="relative flex items-start justify-between gap-3">
-                        <div class="flex items-start gap-4">
-                            <div class="rc-chat-avatar shrink-0">
-                                <img
-                                    src="{{ asset('site-images/milan-laptop.webp') }}"
-                                    width="176"
-                                    height="176"
-                                    loading="lazy"
-                                    decoding="async"
-                                    alt=""
-                                    aria-hidden="true"
-                                    class="transition-all duration-500 h-auto"
-                                    :class="chatHistory.length === 0 ? 'w-28 md:w-44' : 'w-14 md:w-20'"
-                                >
-                            </div>
-
-                            <div class="min-w-0 pt-2">
-                                <span class="rc-chat-eyebrow">KI-Assistent</span>
-                                <h2 class="rc-chat-title">{{ $assistantName }}</h2>
-                                <p class="rc-chat-subtitle">Dein Regulierungs-CHECK Assistent.</p>
-                            </div>
-                        </div>
-
-                        <div class="absolute right-0 top-0 flex items-center gap-2">
-                            <button type="button" wire:click="clearChat()" class="rc-chat-icon-button" title="Chat leeren" aria-label="Chat leeren">
-                                <i class="fal fa-trash-alt"></i>
-                            </button>
-                            <button type="button" @click="showChat = false" class="rc-chat-icon-button" title="Schließen" aria-label="Schließen">
-                                <i class="fal fa-times"></i>
-                            </button>
-                        </div>
+                <header class="rc-chat-header">
+                    <span class="rc-chat-header-mark" aria-hidden="true">
+                        <img class="rc-chat-avatar-light" src="{{ asset('site-images/milan-avatar.svg') }}" width="42" height="42" alt="">
+                        <img class="rc-chat-avatar-dark" src="{{ asset('site-images/milan-avatar-dunkel.svg') }}" width="42" height="42" alt="">
+                    </span>
+                    <div class="rc-chat-identity">
+                        <h2 class="rc-chat-title" id="rc-chat-title" x-ref="title" tabindex="-1" autofocus>{{ $assistantName }}</h2>
+                        <p>KI-Assistent für Regulierungs-CHECK</p>
                     </div>
-                </div>
+                    <div class="rc-chat-header-actions">
+                        <button
+                            type="button"
+                            @click="clearConversation()"
+                            :disabled="Boolean(pending) || clearing || (!history.length && !failure)"
+                            class="rc-chat-icon-button"
+                            title="Chat leeren"
+                            aria-label="Chat leeren"
+                        ><i class="fal fa-trash-alt" aria-hidden="true"></i></button>
+                        <button
+                            type="button"
+                            @click="showChat = false"
+                            class="rc-chat-icon-button rc-chat-close"
+                            title="Schließen"
+                            aria-label="Schließen"
+                        ><i class="fal fa-times" aria-hidden="true"></i></button>
+                    </div>
+                </header>
 
-                {{-- Messages --}}
-                <div class="p-3 md:p-5 pt-3 md:pt-4">
-                    <div
-                        class="rc-chat-messages chat-messages overflow-y-auto px-2 md:px-3 py-2 min-h-10 max-h-[50vh] overscroll-contain"
-                        x-ref="messages"
-                        aria-live="polite"
-                        x-init="
-                            $nextTick(() => setTimeout(() => {
-                                $refs.messages.scrollTo({ top: $refs.messages.scrollHeight, behavior: 'instant' })
-                            }, 10));
+                <div class="rc-chat-messages" x-ref="messages" @scroll.passive="trackScroll()" tabindex="0" aria-label="Chatverlauf">
+                    <section class="rc-chat-welcome" x-show="!history.length && !pending && !failure">
+                        <div class="rc-chat-welcome-art" aria-hidden="true">
+                            <img src="{{ asset('site-images/milan-laptop.webp') }}" width="176" height="176" alt="" decoding="async">
+                        </div>
+                        <h3>Wie kann ich dir helfen?</h3>
+                        <p>Tippe auf eine Frage, um sie direkt zu senden.</p>
+                        <div class="rc-chat-suggestions">
+                            <button type="button" @click="sendQuestion('Wie funktioniert Regulierungs-CHECK?')" :disabled="clearing" class="rc-chat-chip">
+                                <i class="fal fa-question-circle" aria-hidden="true"></i>
+                                <span>Wie funktioniert Regulierungs-CHECK?</span>
+                                <i class="fal fa-arrow-right" aria-hidden="true"></i>
+                            </button>
+                            <button type="button" @click="sendQuestion('Sind meine Daten anonym?')" :disabled="clearing" class="rc-chat-chip">
+                                <i class="fal fa-user-shield" aria-hidden="true"></i>
+                                <span>Sind meine Daten anonym?</span>
+                                <i class="fal fa-arrow-right" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                    </section>
 
-                            $watch('chatHistory', value => {
-                                $nextTick(() => setTimeout(() => {
-                                    $refs.messages.scrollTo({ top: $refs.messages.scrollHeight, behavior: 'smooth' })
-                                }, 10))
-                            })
-                        "
-                    >
-                        <template x-for="(message, index) in chatHistory" :key="index">
-                            <div class="py-1.5">
-                                <div
-                                    class="rc-chat-bubble max-w-[85%] md:max-w-[70%] px-3.5 py-3 text-sm leading-relaxed"
-                                    :class="message.role === 'user' ? 'is-user ml-auto' : 'is-assistant mr-auto'"
-                                >
-                                    <div class="flex items-center justify-between gap-2 mb-1">
-                                        <strong
-                                            class="rc-chat-bubble-label"
-                                            x-text="message.role === 'user' ? 'Du' : '{{ $assistantName }}'"
-                                        ></strong>
-                                        <span class="rc-chat-bubble-icon" aria-hidden="true">
-                                            <i class="fal" :class="message.role === 'user' ? 'fa-user' : 'fa-sparkles'"></i>
-                                        </span>
-                                    </div>
-
-                                    <span x-text="message.content" class="break-words"></span>
-                                </div>
+                    <div class="rc-chat-history" role="log" aria-label="Nachrichten" aria-relevant="additions text">
+                        <template x-for="(message, index) in history" :key="index">
+                            <div class="rc-chat-message" :class="message.role === 'user' ? 'is-user' : 'is-assistant'">
+                                <span class="rc-chat-bubble-label" x-text="message.role === 'user' ? 'Du' : $refs.title.textContent.trim()"></span>
+                                <div class="rc-chat-bubble" x-text="message.content"></div>
                             </div>
                         </template>
-
-                        {{-- Empty state inside box --}}
-                        <div x-show="chatHistory.length === 0" class="p-1 md:p-2">
-                            <div class="rc-chat-suggestions">
-                                <p class="rc-chat-suggestions-title">
-                                    <i class="fal fa-lightbulb" aria-hidden="true"></i>
-                                    Vorschläge
-                                </p>
-                                <p class="rc-chat-suggestions-hint">Tippe auf eine Frage, um direkt zu starten.</p>
-
-                                <div class="mt-3 flex flex-wrap gap-2">
-                                    <button type="button" @click="messagefront='Wie funktioniert Regulierungs-CHECK?'; sendMessage();" class="rc-chat-chip">
-                                        <i class="fal fa-question-circle" aria-hidden="true"></i>
-                                        Wie funktioniert Regulierungs-CHECK?
-                                    </button>
-                                    <button type="button" @click="messagefront='Sind meine Daten anonym?'; sendMessage();" class="rc-chat-chip">
-                                        <i class="fal fa-user-shield" aria-hidden="true"></i>
-                                        Sind meine Daten anonym?
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
                     </div>
 
-                    {{-- Loading bubble --}}
-                    <div x-show="isLoading" x-collapse class="mt-3">
-                        <div class="flex items-center gap-2">
-                            <div class="rc-chat-thinking-icon h-9 w-9 flex items-center justify-center" aria-hidden="true">
-                                <i class="fal fa-sparkles"></i>
-                            </div>
-                            <div class="rc-chat-thinking px-4 py-2.5 text-sm flex items-center gap-3">
-                                <strong class="rc-chat-bubble-label">{{ $assistantName }}</strong>
-                                <span class="inline-flex items-center gap-2 text-xs">
-                                    denkt nach
-                                    <svg class="h-4 w-4 animate-spin" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" aria-hidden="true">
-                                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                                    </svg>
-                                </span>
-                            </div>
-                        </div>
+                    <div class="rc-chat-message is-user" x-show="optimisticQuestion" :aria-hidden="pending ? 'true' : null">
+                        <span class="rc-chat-bubble-label">Du</span>
+                        <div class="rc-chat-bubble" x-text="optimisticQuestion"></div>
                     </div>
 
-                    {{-- Composer --}}
-                    <div class="mt-4">
-                        <div class="relative">
-                            <label for="rc-chat-input" class="sr-only">Frage an {{ $assistantName }}</label>
-                            <textarea
-                                id="rc-chat-input"
-                                x-data="{
-                                    resize() {
-                                        this.$el.style.height = 'auto';
-                                        this.$el.style.height = this.$el.scrollHeight + 'px';
-                                    }
-                                }"
-                                x-init="resize()"
-                                @input="resize()"
-                                x-model="messagefront"
-                                @keydown.enter.prevent="sendMessage()"
-                                class="rc-chat-input w-full px-4 py-3 text-base min-h-[3rem] overflow-hidden resize-none pr-28"
-                                rows="1"
-                                maxlength="1200"
-                                placeholder="Frage stellen…"
-                            ></textarea>
-
-                            <div class="flex justify-end absolute right-2 bottom-3.5">
-                                <button type="button" @click="sendMessage()" class="rc-chat-send">
-                                    <i class="fal fa-paper-plane" aria-hidden="true"></i>
-                                    Senden
-                                </button>
-                            </div>
-                        </div>
+                    <div class="rc-chat-status" role="status" x-show="pending || clearing">
+                        <span class="rc-chat-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+                        <span x-text="clearing ? 'Chat wird geleert …' : 'Antwort wird vorbereitet …'"></span>
                     </div>
                 </div>
-            </div>
+
+                <footer class="rc-chat-footer">
+                    <div class="rc-chat-error" x-show="failure || clearFailed">
+                        <i class="fal fa-exclamation-circle" aria-hidden="true"></i>
+                        <p role="status" x-text="clearFailed
+                            ? 'Das Leeren wurde nicht bestätigt.'
+                            : failure?.kind === 'provider'
+                                ? 'Milan konnte gerade nicht antworten.'
+                                : failure?.kind === 'stale'
+                                    ? 'Bitte gib die Frage erneut ein, um sie zu senden.'
+                                    : 'Senden nicht bestätigt. Deine Frage ist im Chat sichtbar.'"></p>
+                        <button type="button" x-show="!clearFailed && failure?.kind !== 'stale'" @click="retryQuestion()" class="rc-chat-retry">Erneut versuchen</button>
+                    </div>
+                    <form class="rc-chat-composer" @submit.prevent="sendDraft()">
+                        <label for="rc-chat-input" class="sr-only">Frage an {{ $assistantName }}</label>
+                        <textarea
+                            id="rc-chat-input"
+                            x-ref="input"
+                            x-model="draft"
+                            @keydown.enter="onInputEnter($event)"
+                            class="rc-chat-input"
+                            rows="1"
+                            maxlength="1200"
+                            placeholder="Frage stellen …"
+                            aria-describedby="rc-chat-privacy"
+                        ></textarea>
+                        <button type="submit" :disabled="!draft.trim() || Boolean(pending) || clearing" class="rc-chat-send">
+                            Senden <i class="fal fa-paper-plane" aria-hidden="true"></i>
+                        </button>
+                    </form>
+                    <p class="rc-chat-privacy" id="rc-chat-privacy"><i class="fal fa-lock" aria-hidden="true"></i> Bitte keine persönlichen Daten eingeben.</p>
+                </footer>
+            </dialog>
         </div>
     @endif
 </div>

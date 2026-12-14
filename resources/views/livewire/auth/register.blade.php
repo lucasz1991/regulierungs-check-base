@@ -1,194 +1,166 @@
 <x-layouts.auth-layout>
-    <x-slot name="title">
-        Willkommen!
-    </x-slot>
-
-    <x-slot name="description">
-        Noch kein Konto bei Regulierungs-CHECK? Registriere dich jetzt kostenlos und teile deine Erfahrungen mit Versicherungen,
-        bewerte die Schadensregulierung und hilf anderen, die faire Wahl zu treffen. Gemeinsam schaffen wir mehr Transparenz!
-    </x-slot>
+    <x-slot name="title">Registrieren</x-slot>
+    <x-slot name="description">Teile deine Erfahrungen mit Versicherungen.</x-slot>
 
     <x-slot name="form">
-        @if ($socialProviders !== [])
-            <div class="mb-5 grid gap-3 sm:grid-cols-2">
-                @foreach ($socialProviders as $provider)
-                    <x-social-provider-button
-                        :provider="$provider"
-                        :href="route('social.redirect', ['provider' => $provider, 'return_to' => request()->query('return_to') === '/gluecksrad' ? '/gluecksrad' : '/dashboard'])"
-                        intent="register"
-                    />
-                @endforeach
-            </div>
-            <div class="mb-5 flex items-center gap-3 text-xs font-semibold uppercase tracking-widest text-[var(--muted)]"><span class="h-px flex-1 bg-slate-200"></span>oder<span class="h-px flex-1 bg-slate-200"></span></div>
-        @endif
+        @php($returnToWheel = request()->query('return_to') === '/gluecksrad')
 
-        <x-input-error for="social" class="mb-5" />
-        <x-input-error for="registration" class="mb-5" />
-
-        <form wire:submit.prevent="register" class="space-y-6">
+        <form wire:submit.prevent="register" class="app-auth-form grid gap-4">
             @csrf
 
-            {{-- ACCOUNT --}}
-            <div>
-                <h3 class="text-sm font-semibold text-[var(--ink)] flex items-center gap-2">
-                    <i class="fal fa-user-circle text-primary"></i>
-                    <span>Konto</span>
-                </h3>
-                <p class="text-sm text-[var(--muted)] mt-1">E-Mail & Benutzername für deinen Login.</p>
+            @error('registration')
+                <p class="app-auth-error" role="alert" tabindex="-1" data-auth-feedback>{{ $message }}</p>
+            @enderror
 
-                <div class="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div>
-                        <x-label for="email" value="E-Mail" />
-                        <x-input
-                            id="email"
-                            type="email"
-                            wire:model="email"
-                            autocomplete="username"
-                            placeholder="name@beispiel.de"
-                            class="mt-1 block w-full rounded-xl border-[var(--line)] p-3
-                                   focus:ring-2 focus:ring-primary focus:border-primary"
-                        />
-                        <x-input-error for="email" class="mt-2" />
-                    </div>
-
-                    <div>
-                        <x-label for="username" value="Benutzername" />
-                        <x-input
-                            id="username"
-                            type="text"
-                            wire:model="username"
-                            placeholder="z. B. MaxMustermann"
-                            class="mt-1 block w-full rounded-xl border-[var(--line)] p-3
-                                   focus:ring-2 focus:ring-primary focus:border-primary"
-                        />
-                        <x-input-error for="username" class="mt-2" />
-                    </div>
-                </div>
+            <div class="app-auth-field">
+                <x-label for="email" value="E-Mail" />
+                <x-input
+                    id="email"
+                    type="email"
+                    wire:model="email"
+                    autocomplete="username"
+                    placeholder="name@beispiel.de"
+                    required
+                    :aria-invalid="$errors->has('email') ? 'true' : null"
+                    :aria-describedby="$errors->has('email') ? 'register-email-error' : null"
+                    class="mt-1 block w-full"
+                />
+                @error('email')
+                    <p id="register-email-error" class="app-auth-error" role="alert">{{ $message }}</p>
+                @enderror
             </div>
 
-            <div class="border-t border-[var(--line)]"></div>
-
-            {{-- PASSWORD --}}
-            <div>
-                <h3 class="text-sm font-semibold text-[var(--ink)] flex items-center gap-2">
-                    <i class="fal fa-lock text-primary"></i>
-                    <span>Sicherheit</span>
-                </h3>
-                <p class="text-sm text-[var(--muted)] mt-1">Wähle ein sicheres Passwort.</p>
-
-                <div class="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div x-data="{ show: false }">
-                        <x-label for="password" value="Passwort" />
-                        <div class="relative mt-1">
-                            <input
-                                :type="show ? 'text' : 'password'"
-                                id="password"
-                                wire:model="password"
-                                autocomplete="new-password"
-                                placeholder="••••••••"
-                                class="app-control w-full rounded-xl border-[var(--line)] p-3 pr-12
-                                       focus:ring-2 focus:ring-primary focus:border-primary"
-                            />
-                            <button
-                                type="button"
-                                @click="show = !show"
-                                class="absolute inset-y-0 right-0 px-4 flex items-center
-                                       text-[var(--muted)] hover:text-[var(--ink)] transition"
-                                title="Passwort anzeigen"
-                    :aria-label="show ? 'Passwort verbergen' : 'Passwort anzeigen'"
-                    :aria-pressed="String(show)"
-                            >
-                                <i class="fal" :class="show ? 'fa-eye-slash' : 'fa-eye'"></i>
-                            </button>
-                        </div>
-                        <x-input-error for="password" class="mt-2" />
-                    </div>
-
-                    <div x-data="{ show: false }">
-                        <x-label for="password_confirmation" value="Passwort bestätigen" />
-                        <div class="relative mt-1">
-                            <input
-                                :type="show ? 'text' : 'password'"
-                                id="password_confirmation"
-                                wire:model="password_confirmation"
-                                autocomplete="new-password"
-                                placeholder="••••••••"
-                                class="app-control w-full rounded-xl border-[var(--line)] p-3 pr-12
-                                       focus:ring-2 focus:ring-primary focus:border-primary"
-                            />
-                            <button
-                                type="button"
-                                @click="show = !show"
-                                class="absolute inset-y-0 right-0 px-4 flex items-center
-                                       text-[var(--muted)] hover:text-[var(--ink)] transition"
-                                title="Passwort anzeigen"
-                    :aria-label="show ? 'Passwort verbergen' : 'Passwort anzeigen'"
-                    :aria-pressed="String(show)"
-                            >
-                                <i class="fal" :class="show ? 'fa-eye-slash' : 'fa-eye'"></i>
-                            </button>
-                        </div>
-                        <x-input-error for="password_confirmation" class="mt-2" />
-                    </div>
-                </div>
+            <div class="app-auth-field">
+                <x-label for="username" value="Benutzername" />
+                <x-input
+                    id="username"
+                    type="text"
+                    wire:model="username"
+                    autocomplete="nickname"
+                    required
+                    :aria-invalid="$errors->has('username') ? 'true' : null"
+                    :aria-describedby="$errors->has('username') ? 'register-username-error' : null"
+                    class="mt-1 block w-full"
+                />
+                @error('username')
+                    <p id="register-username-error" class="app-auth-error" role="alert">{{ $message }}</p>
+                @enderror
             </div>
-            <div class="border-t border-[var(--line)]"></div>
 
-{{-- TERMS --}}
-<div class="space-y-3">
-    <label for="terms" class="flex items-start gap-4 cursor-pointer select-none">
-        <!-- Toggle (alter Style) -->
-        <div class="pt-1">
-            <input
-                id="terms"
-                type="checkbox"
-                wire:model="terms"
-                class="sr-only peer"
-            />
-
-            <div
-                class="relative w-9 h-5 bg-gray-200 rounded-full
-                       peer-focus:outline-none
-                       peer-focus:ring-4 peer-focus:ring-primary/30
-                       peer-checked:bg-primary
-                       after:content-['']
-                       after:absolute after:top-[2px] after:left-[2px]
-                       after:h-4 after:w-4 after:bg-[var(--surface)]
-                       after:border after:border-[var(--line)]
-                       after:rounded-full after:transition-all
-                       peer-checked:after:translate-x-full"
-            ></div>
-        </div>
-
-        <!-- Text -->
-        <span class="text-sm text-[var(--ink)] leading-relaxed">
-            Mit der Erstellung eines Kontos stimme ich den
-            <a href="/termsandconditions" wire:navigate class="text-primary underline">
-                Allgemeinen Geschäftsbedingungen
-            </a>
-            und der
-            <a href="/privacypolicy" wire:navigate class="text-primary underline">
-                Datenschutzerklärung
-            </a>
-            zu.
-        </span>
-    </label>
-
-    <x-input-error for="terms" class="mt-2" />
-</div>
-
-
-            {{-- ACTIONS --}}
-            <div class="pt-2 space-y-3">
-                <x-buttons.button-basic type="submit" mode="layoutprimary" size="lg" class="app-button w-full justify-center">
-                    Registrieren
-                </x-buttons.button-basic>
-
-                <div class="text-sm text-[var(--muted)] text-center">
-                    Du hast schon ein Konto?
-                    <a href="/login" wire:navigate class="text-primary underline">Einloggen</a>.
+            <div class="app-auth-field" x-data="{ show: false }">
+                <x-label for="password" value="Passwort" />
+                <div class="app-auth-password relative mt-1">
+                    <input
+                        type="password"
+                        :type="show ? 'text' : 'password'"
+                        id="password"
+                        wire:model="password"
+                        autocomplete="new-password"
+                        required
+                        aria-describedby="register-password-hint{{ $errors->has('password') ? ' register-password-error' : '' }}"
+                        @error('password') aria-invalid="true" @enderror
+                        class="app-control w-full pr-12"
+                    >
+                    <button
+                        type="button"
+                        @click="show = !show"
+                        :aria-label="show ? 'Passwort verbergen' : 'Passwort anzeigen'"
+                        :aria-pressed="String(show)"
+                        aria-controls="password"
+                        class="absolute inset-y-0 right-0 grid w-11 place-items-center text-[var(--muted)] hover:text-[var(--ink)]"
+                    >
+                        <i class="fal" :class="show ? 'fa-eye-slash' : 'fa-eye'" aria-hidden="true"></i>
+                    </button>
                 </div>
+
+                <p id="register-password-hint" class="mt-1 text-xs leading-relaxed text-[var(--muted)]">
+                    Mindestens 10 Zeichen, ein Großbuchstabe und ein Sonderzeichen.
+                </p>
+                @error('password')
+                    <p id="register-password-error" class="app-auth-error" role="alert">{{ $message }}</p>
+                @enderror
+            </div>
+
+            <div class="app-auth-field" x-data="{ show: false }">
+                <x-label for="password_confirmation" value="Passwort bestätigen" />
+                <div class="app-auth-password relative mt-1">
+                    <input
+                        type="password"
+                        :type="show ? 'text' : 'password'"
+                        id="password_confirmation"
+                        wire:model="password_confirmation"
+                        autocomplete="new-password"
+                        required
+                        @error('password_confirmation') aria-invalid="true" aria-describedby="register-confirmation-error" @enderror
+                        class="app-control w-full pr-12"
+                    >
+                    <button
+                        type="button"
+                        @click="show = !show"
+                        :aria-label="show ? 'Passwort-Bestätigung verbergen' : 'Passwort-Bestätigung anzeigen'"
+                        :aria-pressed="String(show)"
+                        aria-controls="password_confirmation"
+                        class="absolute inset-y-0 right-0 grid w-11 place-items-center text-[var(--muted)] hover:text-[var(--ink)]"
+                    >
+                        <i class="fal" :class="show ? 'fa-eye-slash' : 'fa-eye'" aria-hidden="true"></i>
+                    </button>
+                </div>
+                @error('password_confirmation')
+                    <p id="register-confirmation-error" class="app-auth-error" role="alert">{{ $message }}</p>
+                @enderror
+            </div>
+
+            <div>
+                <label for="terms" class="app-auth-choice flex cursor-pointer items-start gap-3 text-sm leading-relaxed text-[var(--ink)]">
+                    <input
+                        id="terms"
+                        type="checkbox"
+                        wire:model="terms"
+                        required
+                        @error('terms') aria-invalid="true" aria-describedby="register-terms-error" @enderror
+                        class="mt-0.5 h-5 w-5 shrink-0 rounded border-[var(--line)] text-[var(--accent)] focus:ring-[var(--accent)]"
+                    >
+                    <span>
+                        Mit der Erstellung eines Kontos stimme ich den
+                        <a href="/termsandconditions" wire:navigate class="underline underline-offset-2">Allgemeinen Geschäftsbedingungen</a>
+                        und der <a href="/privacypolicy" wire:navigate class="underline underline-offset-2">Datenschutzerklärung</a> zu.
+                    </span>
+                </label>
+
+                @error('terms')
+                    <p id="register-terms-error" class="app-auth-error" role="alert">{{ $message }}</p>
+                @enderror
+            </div>
+
+            <div class="app-auth-actions">
+                <button type="submit" wire:loading.attr="disabled" wire:target="register" class="app-button w-full justify-center">
+                    <span wire:loading.remove wire:target="register">Registrieren</span>
+                    <span wire:loading wire:target="register">Registrierung läuft …</span>
+                </button>
             </div>
         </form>
+
+        <div class="app-auth-other">
+            @if ($socialProviders !== [])
+                <div class="grid gap-2 sm:grid-cols-2" role="group" aria-label="Weitere Registrierungswege">
+                    @foreach ($socialProviders as $provider)
+                        <x-social-provider-button
+                            :provider="$provider"
+                            :href="route('social.redirect', ['provider' => $provider, 'return_to' => $returnToWheel ? '/gluecksrad' : '/dashboard'])"
+                            intent="register"
+                        />
+                    @endforeach
+                </div>
+            @endif
+
+            @error('social')
+                <p class="app-auth-error" role="alert" tabindex="-1" data-auth-feedback>{{ $message }}</p>
+            @enderror
+
+            <p class="text-center text-sm text-[var(--muted)]">
+                Du hast schon ein Konto?
+                <a href="{{ route('login', $returnToWheel ? ['return_to' => '/gluecksrad'] : []) }}" wire:navigate class="font-semibold underline underline-offset-2">Einloggen</a>
+            </p>
+        </div>
     </x-slot>
 </x-layouts.auth-layout>

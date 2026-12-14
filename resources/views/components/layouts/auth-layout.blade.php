@@ -1,13 +1,35 @@
-<div class="app-shell app-page app-auth-layout grid items-start gap-9 py-10 lg:grid-cols-[.85fr_1.15fr] lg:gap-20 lg:py-16">
-    <section class="app-auth-intro min-w-0 lg:sticky lg:top-32">
-        <div class="mb-7 w-14 lg:mb-10 lg:w-20">
-            <x-authentication-card-logo />
-        </div>
-        <h1 class="app-heading">{{ $title }}</h1>
-        <p class="app-muted mt-5 max-w-lg text-sm leading-8 lg:text-base">{{ $description }}</p>
-    </section>
+<div @class(['app-shell app-page app-auth-layout', 'app-auth-layout-split' => isset($aside)])>
+    @isset($aside)
+        <aside class="app-auth-aside">{{ $aside }}</aside>
+    @endisset
 
-    <div class="app-auth-card app-panel min-w-0 p-6 sm:p-8 lg:p-10">
+    <section
+        class="app-auth-card"
+        aria-labelledby="auth-title"
+        x-data="{
+            submitted: false,
+            removeHook: null,
+            init() {
+                const card = this.$el;
+                this.removeHook = Livewire.hook('morphed', ({ el }) => {
+                    if (!this.submitted || !el.contains(card)) return;
+                    this.submitted = false;
+                    const target = card.querySelector('[aria-invalid=true]') ?? card.querySelector('[data-auth-feedback]');
+                    target?.focus();
+                });
+            },
+            destroy() {
+                this.removeHook?.();
+            },
+        }"
+        x-on:submit.capture="submitted = true"
+    >
+        <header class="app-auth-intro">
+            <h1 id="auth-title" class="app-heading">{{ $title }}</h1>
+            @isset($description)
+                <p>{{ $description }}</p>
+            @endisset
+        </header>
         {{ $form }}
-    </div>
+    </section>
 </div>

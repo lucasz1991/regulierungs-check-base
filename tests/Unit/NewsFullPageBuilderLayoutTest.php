@@ -133,9 +133,12 @@ class NewsFullPageBuilderLayoutTest extends TestCase
         $this->assertStringNotContainsString('newsXssFour', $html);
     }
 
-    public function test_mobile_hero_places_the_category_opposite_the_back_link(): void
+    public function test_article_displays_one_category_and_lead_before_editorial_media(): void
     {
         $post = $this->newsPost();
+        $post->published_at = '2026-09-24 08:00:00';
+        $post->excerpt = 'Separater groß gesetzter Einstieg';
+        $post->images = [['path' => 'uploads/news/hero.jpg', 'alt' => 'Hero', 'sort' => 1]];
         $post->setRelation('pagebuilderProject', null);
         $post->setRelation('newsCategory', new NewsCategory([
             'name' => 'Sehr langes mobiles Nachrichtenthema',
@@ -150,21 +153,58 @@ class NewsFullPageBuilderLayoutTest extends TestCase
             'pagebuilderHtml' => '',
         ])->render();
 
-        $this->assertSame(1, substr_count($html, 'data-news-hero-actions'));
-        $this->assertSame(1, substr_count($html, 'data-news-category-placement="mobile"'));
-        $this->assertSame(1, substr_count($html, 'data-news-category-placement="desktop"'));
+        $this->assertSame(1, substr_count($html, 'Sehr langes mobiles Nachrichtenthema'));
         $this->assertMatchesRegularExpression(
-            '/data-news-hero-actions[^>]*>.*?Zurück zu News.*?data-news-category-placement="mobile"[^>]*class="[^"]*max-w-\[48%\][^"]*sm:hidden[^"]*"/s',
+            '/Zurück zu News.*?Sehr langes mobiles Nachrichtenthema.*?<time [^>]+>.*?<h1 .*?Synthetic News.*?Separater groß gesetzter Einstieg.*?<\/header>.*?<figure\s[^>]*app-news-article-photo/s',
             $html
         );
-        $this->assertMatchesRegularExpression(
-            '/data-news-category-placement="mobile"[^>]*>.*?<span class="truncate">Sehr langes mobiles Nachrichtenthema<\/span>/s',
-            $html
-        );
-        $this->assertMatchesRegularExpression(
-            '/data-news-category-placement="desktop"[^>]*class="[^"]*hidden[^"]*sm:inline-flex[^"]*"/s',
-            $html
-        );
+    }
+
+    public function test_only_an_unambiguous_template_intro_moves_before_media(): void
+    {
+        $component = new class extends NewsShow
+        {
+            public function split(string $html): array
+            {
+                return $this->splitPagebuilderLead($html);
+            }
+        };
+        $intro = '<section data-news-role="intro"><p>Geprüfter Texteinstieg für Leser</p></section>';
+        $summary = '<section data-news-role="summary">Kurzfassung</section>';
+        $template = '<section data-news-container="true">'.$intro.$summary.'</section>';
+
+        $split = $component->split($template);
+        $this->assertSame($intro, $split['lead']);
+        $this->assertSame('<section data-news-container="true">'.$summary.'</section>', $split['body']);
+        $this->assertSame(['lead' => '', 'body' => $intro], $component->split($intro));
+        $this->assertSame(['lead' => '', 'body' => $template.$template], $component->split($template.$template));
+    }
+
+    public function test_article_return_link_only_restores_valid_list_context(): void
+    {
+        $component = new class extends NewsShow
+        {
+            public function newsReturn(Post $post, array $query): string
+            {
+                return $this->returnToNews($post, $query);
+            }
+        };
+        $post = $this->newsPost();
+        $post->id = 41;
+        $post->setRelation('newsCategory', new NewsCategory(['slug' => 'ratgeber']));
+        $news = route('news.index');
+
+        $this->assertSame($news, $component->newsReturn($post, ['category' => 'ratgeber']));
+        $this->assertSame($news.'?category=ratgeber&shown=126#news-post-41', $component->newsReturn(
+            $post,
+            ['from_news' => '1', 'category' => 'ratgeber', 'shown' => '126']
+        ));
+        $this->assertSame($news.'#news-post-41', $component->newsReturn(
+            $post,
+            ['from_news' => '1', 'shown' => '17']
+        ));
+        $this->assertSame($news, $component->newsReturn($post, ['from_news' => '1', 'category' => ['ratgeber']]));
+        $this->assertSame($news, $component->newsReturn($post, ['from_news' => '1', 'category' => 'kfz']));
     }
 
     public function test_news_title_uses_german_hyphenation_with_a_safe_overflow_fallback(): void
@@ -193,7 +233,7 @@ class NewsFullPageBuilderLayoutTest extends TestCase
         $this->assertStringNotContainsString('word-break: break-all', $this->newsTitleCss($css));
     }
 
-    public function test_news_list_and_cards_render_on_a_white_surface(): void
+    public function test_news_list_retains_preview_content_in_the_editorial_layout(): void
     {
         $post = $this->newsPost();
         $post->excerpt = 'List excerpt marker';
@@ -210,13 +250,15 @@ class NewsFullPageBuilderLayoutTest extends TestCase
 
         $html = view('livewire.articles.news.news-list', [
             'posts' => $posts,
+            'categories' => collect(),
+            'selectedCategory' => null,
+            'perPage' => 6,
             'isAdminPreview' => false,
         ])->render();
 
-        $this->assertStringContainsString('min-h-screen w-full bg-white', $html);
-        $this->assertStringContainsString('container mx-auto px-3', $html);
-        $this->assertStringNotContainsString('max-w-6xl', $html);
-        $this->assertStringContainsString('border border-slate-200 bg-white', $html);
+        $this->assertStringContainsString('app-news-index-shell', $html);
+        $this->assertStringContainsString('role="status"', $html);
+        $this->assertStringContainsString('aria-label="News-Beiträge"', $html);
         $this->assertStringContainsString('Synthetic News', $html);
         $this->assertStringContainsString('List excerpt marker', $html);
     }

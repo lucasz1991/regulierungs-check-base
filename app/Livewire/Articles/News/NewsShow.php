@@ -7,11 +7,15 @@ use App\Models\Setting;
 use App\Support\NewsPreviewAccess;
 use App\Support\PublicNewsCache;
 use Illuminate\Support\Str;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 class NewsShow extends Component
 {
     public Post $post;
+
+    #[Locked]
+    public string $newsIndexHref;
 
     public function mount(Post $post): void
     {
@@ -21,6 +25,7 @@ class NewsShow extends Component
         $this->ensurePostIsAccessible($post, $publicNewsEnabled, $isAdminPreview);
 
         $this->post = $this->loadPostRelations($post, $isAdminPreview);
+        $this->newsIndexHref = $this->returnToNews($this->post, request()->query());
     }
 
     public function render()
@@ -66,14 +71,95 @@ class NewsShow extends Component
         $pagebuilderHtml = $this->contentOnlyPagebuilderHtml(
             $this->post->pagebuilderProject?->cleaned_html
         );
+        $article = $this->splitPagebuilderLead($pagebuilderHtml);
 
         return view('livewire.articles.news.news-show', [
             'relatedPosts' => $relatedPosts,
             'isAdminPreview' => $isAdminPreview,
-            'pagebuilderHtml' => $pagebuilderHtml,
+            'pagebuilderHtml' => $article['body'],
+            'pagebuilderLeadHtml' => $article['lead'],
+            'newsIndexHref' => $this->newsIndexHref,
         ])->layout('layouts.app', [
             'newsMeta' => $this->newsMetadata($this->post, $isAdminPreview, $pagebuilderHtml),
         ]);
+    }
+
+    protected function returnToNews(Post $post, array $query): string
+    {
+        if (($query['from_news'] ?? null) !== '1' || $post->getKey() === null) {
+            return route('news.index');
+        }
+
+        $parameters = [];
+        $category = $query['category'] ?? null;
+
+        if ($category !== null && $category !== '') {
+            if (! is_string($category) || $category !== $post->newsCategory?->slug) {
+                return route('news.index');
+            }
+
+            $parameters['category'] = $category;
+        }
+
+        $shown = filter_var(
+            $query['shown'] ?? null,
+            FILTER_VALIDATE_INT,
+            ['options' => ['min_range' => NewsList::PAGE_SIZE]]
+        );
+
+        if ($shown > NewsList::PAGE_SIZE && $shown % NewsList::PAGE_SIZE === 0) {
+            $parameters['shown'] = $shown;
+        }
+
+        return route('news.index', $parameters).'#news-post-'.$post->getKey();
+    }
+
+    /** @return array{lead: string, body: string} */
+    protected function splitPagebuilderLead(string $html): array
+    {
+        $original = ['lead' => '', 'body' => $html];
+
+        if (! str_contains($html, 'data-news-role') || ! str_contains($html, 'data-news-container')) {
+            return $original;
+        }
+
+        $document = new \DOMDocument('1.0', 'UTF-8');
+        $loaded = $document->loadHTML(
+            '<?xml encoding="utf-8" ?><!DOCTYPE html><html><body><div id="rc-news-builder-lead-root">'
+                .$html
+                .'</div></body></html>',
+            LIBXML_NOERROR | LIBXML_NOWARNING | LIBXML_NONET
+        );
+        $root = $document->getElementById('rc-news-builder-lead-root');
+
+        if (! $loaded || ! $root) {
+            return $original;
+        }
+
+        $intros = (new \DOMXPath($document))->query(
+            './/*[@data-news-container="true"]/*[@data-news-role="intro"]',
+            $root
+        );
+        $intro = $intros !== false && $intros->length === 1 ? $intros->item(0) : null;
+
+        if ($intro === null || trim($intro->textContent) === '') {
+            return $original;
+        }
+
+        $leadHtml = $document->saveHTML($intro);
+
+        if ($leadHtml === false) {
+            return $original;
+        }
+
+        $intro->parentNode->removeChild($intro);
+        $bodyHtml = '';
+
+        foreach ($root->childNodes as $child) {
+            $bodyHtml .= $document->saveHTML($child);
+        }
+
+        return ['lead' => $leadHtml, 'body' => trim($bodyHtml)];
     }
 
     /**

@@ -1,4 +1,5 @@
 @php($isHomepage = request()->routeIs('home'))
+@php($hasInlineHelp = request()->routeIs('login', 'register', 'password.request', 'password.reset', 'abos'))
 @php($appPageHeader = new \App\View\Components\PageHeader)
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="scroll-smooth" data-app-design @if($isHomepage) data-homepage @endif>
@@ -66,16 +67,25 @@
             <a class="skip-link" href="#{{ $isHomepage ? 'homepage-content' : 'app-content' }}">Zum Inhalt</a>
             <x-homepage.header />
             <!-- Page Heading -->
-            @include('components.page-header', ['isWebPage' => $appPageHeader->isWebPage, 'showHeader' => $appPageHeader->showHeader, 'title' => $appPageHeader->title, 'safeIcon' => $appPageHeader->safeIcon])
+            @unless (View::hasSection('customPageHeader'))
+                @include('components.page-header', ['isWebPage' => $appPageHeader->isWebPage, 'showHeader' => $appPageHeader->showHeader, 'title' => $appPageHeader->title, 'safeIcon' => $appPageHeader->safeIcon])
+            @endunless
             <x-pagebuilder-module :position="'top_banner'" :normalize-headings="!$isHomepage && $appPageHeader->showHeader"/>
             <x-pagebuilder-module :position="'banner'" :normalize-headings="!$isHomepage && $appPageHeader->showHeader"/>
             <x-pagebuilder-module :position="'bottom_banner'" :normalize-headings="!$isHomepage && $appPageHeader->showHeader"/>
             <!-- Page Content -->
             <main id="{{ $isHomepage ? 'homepage-content' : 'app-content' }}" @unless($isHomepage) class="app-content" @endunless>
-                <x-pagebuilder-module :normalize-headings="!$isHomepage && $appPageHeader->showHeader"/>
+                @unless(View::hasSection('customPageModule') || request()->routeIs('howto', 'guidance'))
+                    <x-pagebuilder-module :normalize-headings="!$isHomepage && $appPageHeader->showHeader"/>
+                @endunless
                 <x-pagebuilder-module :position="'above_content'" :normalize-headings="!$isHomepage && $appPageHeader->showHeader"/>
                 {{ $slot }}
                 <x-pagebuilder-module :position="'content'" :normalize-headings="!$isHomepage && $appPageHeader->showHeader"/>
+                @if($hasInlineHelp)
+                    <div class="app-inline-help">
+                        @livewire('tools.chatbot')
+                    </div>
+                @endif
             </main>
         </div>
         @if($isHomepage)
@@ -87,7 +97,9 @@
             <x-pagebuilder-module :position="'footer'"/>
         @endif
         <x-homepage.footer />
-        @livewire('tools.chatbot')
+        @unless($hasInlineHelp)
+            @livewire('tools.chatbot')
+        @endunless
         <x-share-link-handler />
         
         @stack('modals')

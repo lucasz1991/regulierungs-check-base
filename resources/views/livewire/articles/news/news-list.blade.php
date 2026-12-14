@@ -1,50 +1,96 @@
-<section class="min-h-screen w-full bg-white app-background-canvas app-page app-news-page">
-    <div class="container mx-auto px-3 pb-12 pt-3 sm:pb-16 sm:pt-5 app-news-shell">
-        <div class="w-full">
+@php
+    $returnContext = ['from_news' => '1'];
+
+    if ($selectedCategory) {
+        $returnContext['category'] = $selectedCategory->slug;
+    }
+
+    if ($perPage > \App\Livewire\Articles\News\NewsList::PAGE_SIZE) {
+        $returnContext['shown'] = $perPage;
+    }
+@endphp
+
+<section class="app-background-canvas app-page app-news-page app-news-index" x-data>
+    <div class="container app-news-index-shell">
         @if($isAdminPreview)
-            <x-news.admin-preview-notice class="mb-4 sm:mb-5" />
+            <x-news.admin-preview-notice class="mb-5" />
         @endif
 
-        <header class="app-news-list-heading mb-5 border-b border-slate-200 px-2 py-5 sm:mb-7 sm:px-3 sm:py-7 lg:flex lg:items-end lg:justify-between lg:gap-10">
-            <div>
-                <p class="text-xs font-bold uppercase tracking-[0.18em] text-secondary">Aktuelles</p>
-                <h1 class="mt-2 text-3xl font-bold tracking-tight text-[var(--ink)] sm:text-4xl">News</h1>
-            </div>
-
-            <p class="mt-3 max-w-2xl text-sm leading-relaxed text-[var(--muted)] sm:text-base lg:mt-0 lg:text-right">
-                Urteile, Marktdaten und Ratgeber rund um Versicherungen und Schadenregulierung.
-            </p>
+        <header class="app-news-index-heading">
+            <h1>News</h1>
+            <p>Urteile, Marktdaten und Ratgeber rund um Versicherungen und Schadenregulierung.</p>
         </header>
 
+        <div class="app-news-index-toolbar">
+            @if($categories->isNotEmpty())
+                <div class="app-news-index-filters" role="group" aria-label="News nach Thema filtern">
+                    <button
+                        type="button"
+                        wire:key="news-category-all"
+                        wire:click="selectCategory('')"
+                        x-ref="allCategories"
+                        aria-pressed="{{ $selectedCategory ? 'false' : 'true' }}"
+                    >Alle</button>
+
+                    @foreach($categories as $newsCategory)
+                        <button
+                            type="button"
+                            wire:key="news-category-{{ $newsCategory->id }}"
+                            wire:click="selectCategory(@js($newsCategory->slug))"
+                            aria-pressed="{{ $selectedCategory?->id === $newsCategory->id ? 'true' : 'false' }}"
+                        >{{ $newsCategory->name }}</button>
+                    @endforeach
+                </div>
+            @endif
+
+            <p class="app-news-index-count" role="status" aria-atomic="true">{{ $posts->count() }} von {{ $posts->total() }} {{ $posts->total() === 1 ? 'Beitrag' : 'Beiträgen' }}</p>
+        </div>
+
         @if($posts->count())
-            <div class="space-y-3 sm:space-y-5">
+            <ul class="app-news-index-results" x-ref="newsResults" role="list" aria-label="News-Beiträge">
                 @foreach($posts as $post)
-                    <x-news.card :post="$post" />
+                    <li id="news-post-{{ $post->id }}" wire:key="news-post-{{ $post->id }}">
+                        <x-news.card :post="$post" :return-context="$returnContext" />
+                    </li>
                 @endforeach
-            </div>
+            </ul>
         @else
-            <div class="rounded-[1.5rem] border border-slate-200 bg-white px-5 py-8 text-center shadow-[0_10px_30px_-24px_rgba(15,23,42,0.5)] sm:px-8">
-                <span class="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-full bg-secondary/10 text-secondary">
-                    <i class="fal fa-newspaper text-lg" aria-hidden="true"></i>
-                </span>
-                <p class="mt-3 text-sm font-medium text-[var(--muted)]">Derzeit sind keine News verfügbar.</p>
+            <div class="app-news-index-empty">
+                @if($selectedCategory)
+                    <p>Zu „{{ $selectedCategory->name }}“ sind derzeit keine News verfügbar.</p>
+                    <button type="button" class="app-button-secondary"
+                            x-on:click="$wire.selectCategory('').then(() => $nextTick(() => $refs.allCategories.focus()))">
+                        Alle News anzeigen
+                    </button>
+                @else
+                    <p>Derzeit sind keine News verfügbar.</p>
+                @endif
             </div>
         @endif
 
         @if($posts->hasMorePages())
-            <div class="mt-7 text-center sm:mt-9">
+            <div class="app-news-index-more">
                 <button
                     type="button"
-                    wire:click="loadMore"
                     wire:loading.attr="disabled"
-                    class="app-button-secondary group inline-flex items-center justify-center gap-2 rounded-full border border-slate-200 bg-white px-6 py-3 text-sm font-semibold text-primary shadow-[0_8px_24px_-18px_rgba(15,23,42,0.5)] transition duration-300 hover:-translate-y-0.5 hover:border-secondary hover:bg-secondary hover:text-white disabled:pointer-events-none disabled:opacity-60"
+                    wire:target="loadMore"
+                    class="app-button-secondary"
+                    x-on:click="
+                        const nextIndex = $refs.newsResults.children.length;
+                        const button = $event.currentTarget;
+
+                        $wire.loadMore().then(() => $nextTick(() => {
+                            if (document.activeElement === button || document.activeElement === document.body) {
+                                $refs.newsResults.children[nextIndex]?.querySelector('a')?.focus();
+                            }
+                        }));
+                    "
                 >
                     <span wire:loading.remove wire:target="loadMore">Weitere News laden</span>
                     <span wire:loading wire:target="loadMore">News werden geladen</span>
-                    <i class="fal fa-arrow-down text-xs transition-transform duration-300 group-hover:translate-y-0.5" aria-hidden="true"></i>
+                    <span aria-hidden="true">↓</span>
                 </button>
             </div>
         @endif
-        </div>
     </div>
 </section>

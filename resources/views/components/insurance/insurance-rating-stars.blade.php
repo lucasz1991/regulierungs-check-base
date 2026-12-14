@@ -1,5 +1,6 @@
 @php
     $scoreZeroToFive = $score > 0 ? $score * 5 : 0;
+    $formattedScore = number_format($scoreZeroToFive, 1, ',', '.');
     $size = $size ?? 'xs';
     $sizeClasses = [
         'xs' => 'w-5 h-5',
@@ -17,7 +18,7 @@
     ];
 @endphp
 
-<div class="inline-flex items-center justify-center" role="img" aria-label="{{ number_format($scoreZeroToFive, 1, ',', '.') }} von 5 Sternen">
+<div class="inline-flex items-center justify-center" role="img" aria-label="{{ $formattedScore }} von 5 Sternen">
     @for ($i = 0; $i < 5; $i++)
         @php
             $starPercentage = min(max($scoreZeroToFive - $i, 0), 1) * 100;
@@ -35,7 +36,7 @@
             </svg>
         </div>
     @endfor
-    <div class="{{ $fontSizeClasses[$size] ?? '' }} ml-2 text-[var(--muted)] font-medium">{{ number_format($scoreZeroToFive, 1) }} @if($size != 'xs') / 5 @endif</div>
+    <div class="{{ $fontSizeClasses[$size] ?? '' }} ml-2 text-[var(--muted)] font-medium">{{ $formattedScore }} @if($size != 'xs') / 5 @endif</div>
 </div>
 
 

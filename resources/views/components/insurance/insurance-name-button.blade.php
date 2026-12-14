@@ -1,10 +1,10 @@
 <div class="flex max-w-full items-center gap-2">
-    <a href="{{ route('insurance.show-insurance', $insurance->slug) }}" class="min-w-0 py-1">
+    <a href="{{ route('insurance.show-insurance', $insurance->slug) }}" aria-label="{{ trim($insurance->name) }}" class="inline-flex min-h-11 min-w-0 items-center py-1">
     @if ($insurance->logo)
         <div class="flex items-center space-x-1 relative">
             <!-- Logo -->
             <img src="{{ asset('storage/' . $insurance->logo) }}"
-                alt="Logo Versicherungs Anbieter"
+                alt=""
                 class="h-9 max-w-full rounded-md bg-white p-1 object-contain" loading="lazy">
         </div>
     @else

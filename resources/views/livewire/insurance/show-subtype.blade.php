@@ -1,118 +1,73 @@
 <div class="app-page app-subtype-page">
+    @section('title', $insuranceSubtype->name)
 
-    {{-- HERO / ÜBERBLICK (dark background friendly) --}}
-    <div class="app-shell pb-8">
-        <div class="">
+    <div class="app-shell">
+        <header class="app-subtype-intro">
+            <a href="{{ route('reviews') }}" class="app-subtype-back">
+                <i class="fal fa-arrow-left" aria-hidden="true"></i>
+                Alle Bewertungen
+            </a>
+            <div class="app-subtype-title">
+                <span class="app-subtype-icon" aria-hidden="true">
+                    <i class="fal fa-shield-alt"></i>
+                </span>
+                <h1>{{ $insuranceSubtype->name }}</h1>
+            </div>
+        </header>
 
-            {{-- Title row --}}
-            <div class="flex items-start gap-4">
-
-                {{-- Icon Badge (links) --}}
-                <div class="shrink-0">
-                    <div class="h-12 w-12 rounded-2xl bg-[var(--surface-soft)] border border-[var(--line)] shadow-lg  flex items-center justify-center">
-                        <i class="fal fa-shield-alt text-[var(--ink)] text-xl"></i>
-                    </div>
-                </div>
-
-                {{-- Title + Description --}}
-                <div class="min-w-0">
-                    <h1 class="text-xl md:text-4xl font-semibold text-[var(--ink)] leading-tight">
-                        {{ $insuranceSubtype->name }}
-                    </h1>
-                </div>
+        <section class="app-subtype-reviews" aria-labelledby="subtype-reviews-title">
+            <div class="app-subtype-toolbar">
+                <x-filter.filter-search-field
+                    wire:model.live.debounce.300ms="search"
+                    label="Bewertungen dieser Sparte suchen"
+                    :hideLabel="true"
+                    placeholder="Versicherer oder Stichwort"
+                    aria-controls="subtype-review-results"
+                />
+                <h2 id="subtype-reviews-title" class="sr-only">Bewertungen</h2>
+                <p class="app-review-result-count" role="status">
+                    <strong>{{ number_format($claimRatings->total(), 0, ',', '.') }}</strong>
+                    {{ $claimRatings->total() === 1 ? 'Bewertung' : 'Bewertungen' }}{{ $isSearching ? ' gefunden' : '' }}
+                </p>
             </div>
 
-            {{-- Info / Notice (nur wenn keine Auswertung) --}}
-            @if($insuranceSubtype->published_ratings_count() === 0)
-                <div class="
-                    rounded-2xl
-                    bg-[var(--surface-soft)]
-
-                    border border-[var(--line)]
-                    p-5
-                    flex items-start gap-4
-                    shadow-lg
-                ">
-                    {{-- Icon --}}
-                    <div class="
-                        shrink-0
-                        h-10 w-10
-                        rounded-xl
-                        bg-amber-400/20
-                        text-amber-300
-                        flex items-center justify-center
-                    ">
-                        <i class="fal fa-info-circle text-lg"></i>
+            <div id="subtype-review-results" class="app-review-grid">
+                @forelse ($claimRatings as $rating)
+                    <div class="min-w-0" wire:key="subtype-rating-{{ $rating->id }}">
+                        <x-claim-rating.claim-rating-card :rating="$rating" :showInsuranceSubtype="false" />
                     </div>
-
-                    {{-- Content --}}
-                    <div class="min-w-0">
-                        <h3 class="font-semibold text-base text-[var(--ink)] mb-1">
-                            Noch keine detaillierte Auswertung
-                        </h3>
-
-                        <p class="text-sm text-[var(--muted)] leading-relaxed">
-                            Für diese Versicherungsart liegen aktuell noch keine ausreichend bewerteten Fälle vor.
-                            Sobald erste Bewertungen eingegangen sind, wird hier automatisch eine Auswertung angezeigt.
-                        </p>
+                @empty
+                    <div class="app-review-empty">
+                        @if ($isSearching)
+                            <p>Keine passenden Bewertungen gefunden.</p>
+                            <button type="button" wire:click="clearSearch" class="app-button-secondary min-h-11 px-4">
+                                Suche zurücksetzen
+                            </button>
+                        @else
+                            <p>Für diese Versicherungsart liegen noch keine Bewertungen vor.</p>
+                            <a href="{{ route('reviews') }}" class="app-button-secondary inline-flex min-h-11 items-center px-4">
+                                Alle Bewertungen ansehen
+                            </a>
+                        @endif
                     </div>
+                @endforelse
+            </div>
+
+            @if ($claimRatings->hasMorePages())
+                <div class="mt-7 text-center">
+                    <button
+                        type="button"
+                        wire:click="loadMore"
+                        wire:loading.attr="disabled"
+                        wire:target="loadMore"
+                        class="app-button-secondary min-h-12 px-6"
+                        aria-controls="subtype-review-results"
+                    >
+                        <span wire:loading.remove wire:target="loadMore">Mehr laden</span>
+                        <span wire:loading wire:target="loadMore">Wird geladen …</span>
+                    </button>
                 </div>
             @endif
-
-        </div>
+        </section>
     </div>
-
-
-    {{-- BEWERTUNGEN --}}
-    <div class="">
-        <div class="app-shell pb-10">
-
-            @if($insuranceSubtype->published_ratings_count() > 0)
-
-                {{-- Section Title (wie Vorlage) --}}
-                <h2 class="flex items-center justify-center text-lg px-2 py-1 w-max mb-5">
-                    <span class="w-max text-[var(--ink)]">Bewertungen</span>
-                    <span class="ml-2 bg-[var(--surface)] text-[var(--accent)] text-xs shadow border border-[var(--line)] font-bold aspect-square px-2 py-1 flex items-center justify-center rounded-full h-7 leading-none">
-                        {{ $insuranceSubtype->published_ratings_count() }}
-                    </span>
-                </h2>
-
-                <x-filter.filter-container>
-                    <x-slot name="filters">
-                        <div class="p-2">
-                            <x-filter.filter-search-field wire:model.live="search" :label="'Suche'"/>
-                        </div>
-                    </x-slot>
-
-                    <x-slot name="listContent">
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            @foreach($claimRatings as $claim_rating)
-                                <x-claim-rating.claim-rating-card :rating="$claim_rating" />
-                            @endforeach
-                        </div>
-                    </x-slot>
-                </x-filter.filter-container>
-
-            @else
-                {{-- Optional: falls du trotzdem unten noch einen Hinweis willst (dark) --}}
-                <div class="container mx-auto px-0">
-                    <div class="rounded-2xl bg-[var(--surface-soft)] border border-[var(--line)]  p-5 text-[var(--muted)]">
-                        <div class="flex items-start gap-3">
-                            <div class="h-10 w-10 rounded-xl bg-[var(--surface-soft)] border border-[var(--line)] flex items-center justify-center text-[var(--ink)]">
-                                <i class="fal fa-comment-alt-lines"></i>
-                            </div>
-                            <div>
-                                <p class="text-[var(--ink)] font-semibold">Noch keine Bewertungen vorhanden</p>
-                                <p class="text-sm text-[var(--muted)] mt-1">
-                                    Sobald erste Bewertungen eingehen, erscheinen sie hier automatisch.
-                                </p>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            @endif
-
-        </div>
-    </div>
-
 </div>

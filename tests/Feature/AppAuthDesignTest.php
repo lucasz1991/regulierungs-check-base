@@ -2,11 +2,22 @@
 
 namespace Tests\Feature;
 
+use App\Http\Middleware\LogActivity;
+use App\Jobs\LogActivityJob;
+use App\Livewire\Auth\Login;
+use App\Livewire\Auth\Register;
 use App\Models\User;
+use App\Notifications\CustomVerifyEmail;
 use DOMDocument;
 use DOMXPath;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Http\Request;
+use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\ViewErrorBag;
@@ -86,22 +97,109 @@ class AppAuthDesignTest extends TestCase
     public function test_password_views_keep_their_existing_actions_without_sending_mail(): void
     {
         foreach (['request-password-reset-link' => 'sendResetLink', 'reset-password' => 'resetPassword'] as $view => $action) {
-            $html = view('livewire.auth.'.$view)->render();
+            $html = view('livewire.auth.'.$view, ['email' => 'design@example.invalid'])->render();
             $document = $this->document($html);
 
             $this->assertSame(1, $document->query('//h1')->length);
             $this->assertSame($action, $document->query('//form')->item(0)->getAttribute('wire:submit.prevent'));
-            $this->assertSame('email', $document->query('//input[@id="email"]')->item(0)->getAttribute('wire:model'));
+            $email = $document->query('//input[@id="email"]')->item(0);
             $this->assertStringContainsString('href="'.route('login').'"', $html);
 
             if ($view === 'reset-password') {
+                $this->assertTrue($email->hasAttribute('readonly'));
+                $this->assertFalse($email->hasAttribute('wire:model'));
+                $this->assertSame('design@example.invalid', $email->getAttribute('value'));
+
                 foreach (['password', 'password_confirmation'] as $field) {
                     $input = $document->query('//input[@id="'.$field.'"]')->item(0);
                     $this->assertSame($field, $input->getAttribute('wire:model'));
                     $this->assertSame('new-password', $input->getAttribute('autocomplete'));
                 }
+            } else {
+                $this->assertSame('email', $email->getAttribute('wire:model'));
             }
         }
+    }
+
+    public function test_failed_login_uses_one_form_message_for_invalid_credentials(): void
+    {
+        Schema::create('users', function (Blueprint $table): void {
+            $table->id();
+            $table->string('email');
+            $table->string('password');
+            $table->boolean('status');
+        });
+        DB::table('users')->insert([
+            'email' => 'design@example.invalid',
+            'password' => Hash::make('Valid fixture password!'),
+            'status' => true,
+        ]);
+
+        foreach (['design@example.invalid', 'unknown@example.invalid'] as $email) {
+            Livewire::test(Login::class)
+                ->set('email', $email)
+                ->set('password', 'Incorrect fixture password!')
+                ->call('login')
+                ->assertHasErrors(['credentials'])
+                ->assertHasNoErrors(['email', 'password'])
+                ->assertSee('Die eingegebene E-Mail-Adresse oder das Passwort ist falsch.');
+            $this->assertGuest();
+        }
+    }
+
+    public function test_password_reset_page_is_omitted_from_activity_logging(): void
+    {
+        Bus::fake([LogActivityJob::class]);
+
+        $request = Request::create('/reset-password/preview');
+        $route = (new Route(['GET'], 'reset-password/{token}', fn () => null))->name('password.reset');
+        $request->setRouteResolver(fn () => $route);
+
+        $response = (new LogActivity)->handle($request, fn () => response()->noContent());
+
+        $this->assertSame(204, $response->getStatusCode());
+        Bus::assertNotDispatched(LogActivityJob::class);
+    }
+
+    public function test_registration_preserves_input_until_consent_and_creates_the_account(): void
+    {
+        foreach ([
+            '2014_10_12_000000_create_users_table.php',
+            '2020_05_21_100000_create_teams_table.php',
+            '2020_05_21_200000_create_team_user_table.php',
+        ] as $migration) {
+            (require database_path('migrations/'.$migration))->up();
+        }
+        Schema::table('users', function (Blueprint $table): void {
+            $table->string('role')->default('guest');
+            $table->boolean('status')->default(true);
+        });
+        require_once database_path('migrations/2024_11_20_174208_create_customers_table.php');
+        (new \CreateCustomersTable)->up();
+
+        Notification::fake();
+        DB::table('teams')->insert(['user_id' => 1, 'name' => 'Benutzer', 'personal_team' => false]);
+
+        $registration = Livewire::test(Register::class)
+            ->set('email', 'new-preview@example.invalid')
+            ->set('username', 'Preview name')
+            ->set('password', 'Preview fixture password!')
+            ->set('password_confirmation', 'Preview fixture password!')
+            ->call('register')
+            ->assertHasErrors(['terms'])
+            ->assertSet('email', 'new-preview@example.invalid')
+            ->assertSet('username', 'Preview name');
+        $this->assertDatabaseCount('users', 0);
+
+        $registration->set('terms', true)
+            ->call('register')
+            ->assertHasNoErrors()
+            ->assertRedirect(route('dashboard'));
+
+        $account = User::where('email', 'new-preview@example.invalid')->firstOrFail();
+        $this->assertAuthenticatedAs($account);
+        $this->assertDatabaseHas('customers', ['user_id' => $account->id, 'username' => 'Preview name']);
+        Notification::assertSentTo($account, CustomVerifyEmail::class);
     }
 
     public function test_guest_shell_exposes_the_shared_search_and_keeps_home_only_motion_disabled(): void
